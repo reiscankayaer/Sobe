@@ -3,7 +3,9 @@ import { ROOM, type GameMode } from '@lasertag/shared';
 import { actions } from '../net/game.ts';
 import { Backdrop } from '../scene/Backdrop.tsx';
 import { Button } from '../ui/Button.tsx';
+import { enterFullscreen } from '../ui/fullscreen.ts';
 import { ModePicker } from '../ui/ModePicker.tsx';
+import { FullscreenButton } from './InstallGuide.tsx';
 import { SettingsButton } from './Settings.tsx';
 
 const NAME_KEY = 'sobe.name';
@@ -28,6 +30,7 @@ export function Home({ online, onPractice }: { online: boolean; onPractice: () =
       return;
     }
     localStorage.setItem(NAME_KEY, trimmed);
+    void enterFullscreen();
     setBusy(true);
     await action(trimmed);
     setBusy(false);
@@ -101,6 +104,7 @@ export function Home({ online, onPractice }: { online: boolean; onPractice: () =
           )}
         </div>
         <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(1.25rem,env(safe-area-inset-right))] flex gap-2">
+          <FullscreenButton />
           <Button variant="steel" className="text-base!" onClick={onPractice}>
             Atış talimi
           </Button>

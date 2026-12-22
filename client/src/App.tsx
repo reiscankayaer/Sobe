@@ -8,7 +8,7 @@ import { Match } from './screens/Match.tsx';
 import { Practice } from './screens/Practice.tsx';
 import { Results } from './screens/Results.tsx';
 import { Button } from './ui/Button.tsx';
-import { enterFullscreen, leaveFullscreen } from './ui/fullscreen.ts';
+import { enterFullscreen, keepFullscreen } from './ui/fullscreen.ts';
 import { stopEye } from './vision/eye.ts';
 import { preloadGuns } from './weapon/gunImages.ts';
 
@@ -24,9 +24,8 @@ export function App() {
 
   // Oyun dışında kamera açık kalmasın.
   useEffect(() => {
-    if (inRoom || practicing) return;
+    if (inRoom || practicing) return keepFullscreen();
     stopEye();
-    leaveFullscreen();
   }, [inRoom, practicing]);
 
   if (connection === 'replaced') {

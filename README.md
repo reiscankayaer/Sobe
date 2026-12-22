@@ -17,6 +17,7 @@ Uygulama indirmek gerekmez; tarayıcıda açılır.
 ## Nasıl oynanır?
 
 1. Herkes aynı adresi telefonunda açar ve kamera izni verir. iPhone'da Safari kullan.
+   Tam ekran için ana sayfadaki **Tam ekran** düğmesine bas; iPhone'da oyunu ana ekrana eklemen gerekir.
 2. Bir kişi oda kurar, ötekiler dört haneli kodla katılır.
 3. Lobide **Tanıt**'a basıp her oyuncuyu bir kez kameraya okutun. Oyun oyuncuları kıyafet renginden ayırır;
    birbirinden farklı, canlı renkler giyin.

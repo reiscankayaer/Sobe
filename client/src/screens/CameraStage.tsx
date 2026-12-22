@@ -213,6 +213,9 @@ export function CameraStage(props: Props) {
       {/* iOS ekranı yataya kilitlemeye izin vermez; oyuncudan çevirmesi istenir. */}
       <div className="absolute inset-0 hidden place-content-center bg-coal p-8 text-center pointer-coarse:portrait:grid">
         <p className="font-display text-5xl font-extrabold">Telefonu yan çevir</p>
+        <p className="mt-3 text-lg leading-snug font-semibold text-fog">
+          Çevirince de dik kalıyorsa telefonun hızlı ayarlarından döndürme kilidini kapat.
+        </p>
       </div>
     </main>
   );
