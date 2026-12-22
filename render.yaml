@@ -1,0 +1,13 @@
+# Render Blueprint: oyunu tek bir web servisi olarak yayınlar.
+services:
+  - type: web
+    name: sobe
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 24

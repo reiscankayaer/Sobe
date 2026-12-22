@@ -1,0 +1,8 @@
+node_modules
+dist
+.env
+.env.*
+.DS_Store
+*.log
+# 112 MB özgün silah kareleri; oyun için gerekmez
+/silahlar/

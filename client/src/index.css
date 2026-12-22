@@ -1,0 +1,273 @@
+@import 'tailwindcss';
+
+/* Gece operasyonu: kömür karası, çelik grisi, arkadan vuran pirinç ışık. */
+@theme {
+  --color-coal: #0f1317;
+  --color-steel: #2a323a;
+  --color-fog: #cfd5da;
+  --color-brass: #e08c1c;
+  --color-danger: #e8371f;
+  --color-ice: #5fb2e6;
+  --font-sans: 'Saira Condensed', sans-serif;
+  --font-display: 'Saira Condensed', sans-serif;
+  --font-logo: 'Saira Stencil One', sans-serif;
+}
+
+/* Yüksek ekranlar: telefonun yatay görünümünden daha ferah aralıklar. */
+@custom-variant tall (@media (min-height: 560px));
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    background: var(--color-coal);
+    color: var(--color-fog);
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    outline: 2px solid white;
+    outline-offset: 2px;
+  }
+}
+
+/* Çentik ve ana ekran çubuğu alanlarından kaçınır. */
+@utility safe-screen {
+  min-height: 100dvh;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
+    max(0.75rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+}
+
+/* Yarı saydam çelik yüzey ve köşe işaretleri (giriş alanı, oda kodu). */
+@utility bracketed {
+  --c: rgb(207 213 218 / 0.85);
+  background:
+    linear-gradient(var(--c) 0 0) 0 0 / 14px 2px,
+    linear-gradient(var(--c) 0 0) 0 0 / 2px 14px,
+    linear-gradient(var(--c) 0 0) 100% 0 / 14px 2px,
+    linear-gradient(var(--c) 0 0) 100% 0 / 2px 14px,
+    linear-gradient(var(--c) 0 0) 0 100% / 14px 2px,
+    linear-gradient(var(--c) 0 0) 0 100% / 2px 14px,
+    linear-gradient(var(--c) 0 0) 100% 100% / 14px 2px,
+    linear-gradient(var(--c) 0 0) 100% 100% / 2px 14px,
+    rgb(28 34 40 / 0.72);
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1px rgb(207 213 218 / 0.28);
+}
+
+/* Fırçalanmış metal yazı, turuncu kalınlık ve üzerinden geçen ışık. */
+.logo {
+  font-family: var(--font-logo);
+  line-height: 0.95;
+  padding-inline: 0.12em;
+  color: transparent;
+  background:
+    linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.95) 50%, transparent 58%) 130% 0 / 260% 100% no-repeat,
+    linear-gradient(178deg, #fff 18%, #c4cad0 46%, #868f98 54%, #e4e8eb 82%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  transform: skewX(-10deg);
+  filter: drop-shadow(0.012em 0.018em 0 #c65a14) drop-shadow(0.012em 0.018em 0 #7d3208)
+    drop-shadow(0 0 0.16em rgb(255 122 30 / 0.5));
+  animation: glint 6s ease-in-out infinite;
+}
+@keyframes glint {
+  0%,
+  55% {
+    background-position:
+      130% 0,
+      0 0;
+  }
+  80%,
+  to {
+    background-position:
+      -40% 0,
+      0 0;
+  }
+}
+
+/* Görsel ekranı kaplar; dikey ekranda asker (yatayda %73) ortaya gelir. */
+.scene {
+  --w: max(100vw, 177.78dvh);
+  position: absolute;
+  width: var(--w);
+  height: calc(var(--w) * 0.5625);
+  left: clamp(100vw - var(--w), 50vw - var(--w) * 0.73, 0px);
+  top: calc((100dvh - var(--w) * 0.5625) * 0.3);
+  transform-origin: 73% 45%;
+  animation: drift 16s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  to {
+    transform: scale(1.05) translateY(-0.6%);
+  }
+}
+.scene-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 74% 38%, rgb(255 140 40 / 0.5), transparent 34%);
+  mix-blend-mode: screen;
+  animation: flicker 5s linear infinite;
+}
+@keyframes flicker {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 0.8;
+  }
+  34% {
+    opacity: 0.45;
+  }
+  38% {
+    opacity: 0.85;
+  }
+  70% {
+    opacity: 0.3;
+  }
+}
+.scene-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(15 19 23 / 0.6), transparent 55%);
+}
+@media (orientation: portrait) {
+  .scene-shade {
+    background: linear-gradient(transparent 20%, rgb(15 19 23 / 0.92) 58%);
+  }
+}
+
+.ring {
+  transform-origin: 1447px 565px;
+  animation: spin 38s linear infinite;
+}
+.ring-back {
+  animation-duration: 90s;
+  animation-direction: reverse;
+}
+.ring-fast {
+  animation-duration: 9s;
+}
+.ping {
+  transform-origin: 1447px 565px;
+  animation: ping-out 4.5s ease-out infinite;
+}
+@keyframes ping-out {
+  from {
+    transform: scale(0.75);
+    opacity: 0.9;
+  }
+  70%,
+  to {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+.laser {
+  animation: laser 2.8s ease-in-out infinite;
+}
+@keyframes laser {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.hitmarker {
+  animation: hitmarker 0.26s ease-out forwards;
+}
+@keyframes hitmarker {
+  from {
+    transform: translate(-50%, -50%) scale(1.45);
+  }
+  35% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+/* Kazanılan veya harcanan para, düğmenin altında belirip söner. */
+.money-change {
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+  animation: money-change 1.6s ease-out forwards;
+}
+@keyframes money-change {
+  from {
+    transform: translateY(0.6rem);
+    opacity: 0;
+  }
+  15%,
+  70% {
+    transform: none;
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Silah nişandayken nişangâhtan yalnızca orta nokta kalır; çizgiler arpacığı örtmez. */
+.crosshair-lines {
+  transition: opacity 0.1s;
+}
+[data-aiming] ~ * .crosshair-lines {
+  opacity: 0;
+}
+
+.announce {
+  animation: announce 2.6s ease-out forwards;
+}
+@keyframes announce {
+  from {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+  8%,
+  80% {
+    transform: none;
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Hasar alınca ekran kenarlarındaki kırmızı parlama. */
+.damage {
+  background: radial-gradient(ellipse at center, transparent 42%, rgb(190 0 10 / 0.45) 72%, rgb(130 0 8 / 0.92));
+  animation: damage 0.75s ease-out forwards;
+}
+@keyframes damage {
+  15% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene,
+  .scene-glow,
+  .ring,
+  .ping,
+  .laser,
+  .logo {
+    animation: none;
+  }
+  .ping {
+    opacity: 0;
+  }
+}
