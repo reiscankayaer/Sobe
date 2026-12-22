@@ -1,5 +1,6 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import compression from 'compression';
 import express from 'express';
@@ -50,7 +51,18 @@ export function createApp() {
     res.json({ ok: true, rooms: rooms.size });
   });
   if (existsSync(CLIENT_DIST)) {
-    // Algılama motoru 14 MB; sıkıştırılınca 4 MB'ın altına iner.
+    const packed = new Set(readdirSync(`${CLIENT_DIST}/assets`).filter((f) => f.endsWith('.br')));
+    // Algılama motoru 14 MB; sıkıştırılınca 4 MB'ın altına iner. Tarayıcı destekliyorsa derlemede hazırlanan
+    // kopya gider, yoksa istek anında sıkıştırılır (küçük sunucuda yavaştır).
+    app.use('/assets', (req, res, next) => {
+      const name = basename(req.path);
+      if (!packed.has(`${name}.br`)) return next();
+      res.vary('Accept-Encoding');
+      if (!req.acceptsEncodings('br')) return next();
+      res.type(extname(name)).set('Content-Encoding', 'br');
+      req.url = `/${name}.br`;
+      next();
+    });
     app.use(
       compression({
         filter: (_req, res) => /wasm|javascript|css|html|svg|json/.test(String(res.getHeader('Content-Type'))),
