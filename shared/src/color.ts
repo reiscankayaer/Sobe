@@ -32,7 +32,7 @@ export function colorDistance(a: Hsv, b: Hsv): number {
 }
 
 /** Bundan uzak renkler hiçbir oyuncuya sayılmaz (oyunda olmayan biri). */
-export const MAX_MATCH_DISTANCE = 0.45;
+export const MAX_MATCH_DISTANCE = 0.3;
 /** Lobide bundan yakın iki renk karışabilir diye uyarılır. */
 export const SIMILAR_DISTANCE = 0.25;
 
@@ -76,9 +76,13 @@ export function dominantColor(pixels: ArrayLike<number>): { color: Hsv; share: n
 }
 
 /** Görülen renge en yakın oyuncu; hiçbiri yeterince yakın değilse null. */
-export function closestByColor<T extends { color: Hsv | null }>(seen: Hsv, players: T[]): T | null {
+export function closestByColor<T extends { color: Hsv | null }>(
+  seen: Hsv,
+  players: T[],
+  max = MAX_MATCH_DISTANCE,
+): T | null {
   let best: T | null = null;
-  let bestDistance = MAX_MATCH_DISTANCE;
+  let bestDistance = max;
   for (const p of players) {
     if (!p.color) continue;
     const d = colorDistance(seen, p.color);

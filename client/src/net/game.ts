@@ -161,7 +161,8 @@ export const actions = {
   sell: async (item: ShopItem) => (await request(() => call().emitWithAck('game:sell', { item }))) !== null,
   heal: () => send(() => call().emitWithAck('game:heal', {})),
   setTeam: (team: Team) => request(() => call().emitWithAck('room:team', { team })),
-  setColor: (playerId: string, color: Hsv) => request(() => call().emitWithAck('room:color', { playerId, color })),
+  setColor: (playerId: string, color: Hsv, legs: Hsv | null) =>
+    request(() => call().emitWithAck('room:color', { playerId, color, legs })),
   fire: (hit: HitClaim | null) => send(() => call().emitWithAck('game:fire', { hit })),
   reload: () => send(() => call().emitWithAck('game:reload', {})),
   voteExtend: (want: boolean) => request(() => call().emitWithAck('game:extend', { want })),

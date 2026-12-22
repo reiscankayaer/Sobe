@@ -14,6 +14,7 @@ import {
   readColor,
   readHit,
   readItem,
+  readLegs,
   readMode,
   readName,
   readPlayerId,
@@ -143,7 +144,7 @@ export function createApp() {
     socket.on('room:color', (p, ack) =>
       respond(ack, () => {
         const { room } = requireSeat(socket);
-        room.setColor(readPlayerId(p), readColor(p));
+        room.setColor(readPlayerId(p), readColor(p, 'color'), readLegs(p));
         return null;
       }),
     );

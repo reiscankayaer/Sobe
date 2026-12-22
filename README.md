@@ -19,7 +19,8 @@ Uygulama indirmek gerekmez; tarayıcıda açılır.
 1. Herkes aynı adresi telefonunda açar ve kamera izni verir. iPhone'da Safari kullan.
    Tam ekran için ana sayfadaki **Tam ekran** düğmesine bas; iPhone'da oyunu ana ekrana eklemen gerekir.
 2. Bir kişi oda kurar, ötekiler dört haneli kodla katılır.
-3. Lobide **Tanıt**'a basıp her oyuncuyu bir kez kameraya okutun. Oyun oyuncuları kıyafet renginden ayırır;
+3. Lobide **Tanıt**'a basıp her oyuncuyu bir kez kameraya okutun. Boydan görünsün ki pantolonu da okunsun.
+   Oyun oyuncuları kıyafet renginden ayırır, tanıtılmayan kişi vurulmaz;
    birbirinden farklı, canlı renkler giyin.
 4. Herkes **Hazırım** deyince 30 saniyelik hazırlık başlar. Yerine geç, silahını seç.
 5. Beş dakika içinde en çok eleyen kazanır. Elenen 5 saniye sonra geri döner.

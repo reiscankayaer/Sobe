@@ -47,6 +47,9 @@ it('iki istemci aynı odada buluşur ve hazırlığı birlikte görür', async (
   data(await b.emitWithAck('room:join', { name: 'Can', code: host.room.code }));
   expect(JSON.stringify(await joined)).not.toContain(host.token);
 
+  const { players } = await joined;
+  for (const { id: playerId } of players)
+    data(await a.emitWithAck('room:color', { playerId, color: { h: 0, s: 1, v: 1 }, legs: null }));
   const both = Promise.all([a, b].map((c) => until(c, (s) => s.phase === 'prep')));
   await a.emitWithAck('room:ready', { ready: true });
   await b.emitWithAck('room:ready', { ready: true });

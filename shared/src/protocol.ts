@@ -17,6 +17,8 @@ export interface PlayerState {
   team: Team;
   /** Oyuncuyu tanıtan kıyafet rengi; lobide bir başkasının kamerasıyla okunur. */
   color: Hsv | null;
+  /** Pantolon rengi; tanıtırken bacaklar görünmediyse null. */
+  legs: Hsv | null;
   weapon: WeaponId;
   /** En çok iki silah: varsa ana silah, sonra tabanca. */
   owned: WeaponId[];
@@ -92,7 +94,7 @@ export interface ClientToServerEvents {
   'room:money': (p: { startMoney: number }, ack: Ack) => void;
   'room:team': (p: { team: Team }, ack: Ack) => void;
   /** Lobide bir oyuncuyu kıyafet rengiyle tanıtır. */
-  'room:color': (p: { playerId: string; color: Hsv }, ack: Ack) => void;
+  'room:color': (p: { playerId: string; color: Hsv; legs: Hsv | null }, ack: Ack) => void;
   /** Her atışta gönderilir; ıskada `hit` null olur, mermi yine düşer. */
   'game:fire': (p: { hit: HitClaim | null }, ack: Ack) => void;
   'game:reload': (p: Record<string, never>, ack: Ack) => void;

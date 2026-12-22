@@ -1,14 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  closestByColor,
-  DEFAULT_WEAPON,
-  ECONOMY,
-  GAME,
-  TEAM_LABEL,
-  TEAMS,
-  type RoomState,
-  type ShopItem,
-} from '@lasertag/shared';
+import { DEFAULT_WEAPON, ECONOMY, GAME, TEAM_LABEL, TEAMS, type RoomState, type ShopItem } from '@lasertag/shared';
 import { play } from '../audio/audio.ts';
 import { Announcement, useAnnouncement } from '../hud/Announcement.tsx';
 import { ExtendVote } from '../hud/ExtendVote.tsx';
@@ -18,6 +9,7 @@ import { actions, onKill } from '../net/game.ts';
 import { Button } from '../ui/Button.tsx';
 import { formatMoney } from '../ui/money.ts';
 import { useRemaining } from '../ui/useRemaining.ts';
+import { recognize } from '../vision/recognize.ts';
 import { useWeapon } from '../weapon/useWeapon.ts';
 import { CameraStage, type ShotResult, type Target } from './CameraStage.tsx';
 import { Market } from './Market.tsx';
@@ -27,6 +19,11 @@ interface Props {
   playerId: string;
   online: boolean;
 }
+
+/** Duvarın arkasına giren oyuncu, kıyafeti görünmese de bu süre boyunca hatırlanır. */
+const REMEMBER_MS = 5_000;
+/** Açıktaki kişi üst üste bu kadar okumada tanınmazsa yabancıdır. */
+const DOUBTS = 4;
 
 const formatClock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -89,19 +86,23 @@ export function Match({ room, playerId, online }: Props) {
     if (respawnAt === null) refill();
   }, [respawnAt, refill]);
 
+  const lastSeen = useRef({ id: '', at: -Infinity, doubts: 0 });
   const others = room.players.filter((p) => p.id !== playerId);
 
-  /** Hedef, maçtan önce okunan kıyafet rengiyle bulunur. Tanıtılmamış 1v1'de kadrajdaki herkes rakiptir. */
+  /**
+   * Hedef, maçtan önce okunan kıyafet renkleriyle bulunur; tanınmayan kişi oyunda değildir.
+   * Duvardan yalnızca kafası çıkanın kıyafeti okunamaz: az önce tanınan oyuncu olduğu varsayılır.
+   */
   function identify(target: Target) {
-    if (room.mode === 'duel' && !others[0]?.color) return others[0] ?? null;
-    const colors = target.readColors();
-    // Yalnızca bacağı görünen kişinin rengi okunamaz; 1v1'de bu yine de rakiptir.
-    if (!colors.length && room.mode === 'duel') return others[0] ?? null;
-    for (const color of colors) {
-      const found = closestByColor(color, others);
-      if (found) return found;
-    }
-    return null;
+    const found = recognize(target.readOutfit(), others);
+    const now = performance.now();
+    if (found) lastSeen.current = { id: found.id, at: now, doubts: 0 };
+    else if (target.partial && now - lastSeen.current.at < REMEMBER_MS)
+      return others.find((p) => p.id === lastSeen.current.id) ?? null;
+    // Açıkta duran bir yabancı görüldü; sonradan duvardan çıkan kafa onun olabilir. Rakip siper alırken
+    // de birkaç okuma şaşar, bu yüzden tek okumayla unutulmaz.
+    else if (!target.partial && ++lastSeen.current.doubts >= DOUBTS) lastSeen.current.at = -Infinity;
+    return found;
   }
 
   function onShot(target: Target | null): ShotResult {
@@ -113,7 +114,7 @@ export function Match({ room, playerId, online }: Props) {
       .then((error) => error === 'NO_AMMO' && weapon.drain());
 
     if (!target) return { hit };
-    if (!seen) return { hit, note: 'Tanınmayan kişi' };
+    if (!seen) return { hit, note: 'Oyunda olmayan kişi' };
     if (friend) return { hit, note: `${seen.name} takım arkadaşın` };
     if (!hit)
       return {
@@ -195,6 +196,7 @@ export function Match({ room, playerId, online }: Props) {
         }
         known={others.flatMap((p) => p.color ?? [])}
         maxPeople={room.mode === 'duel' ? 1 : 3}
+        isPlayer={(target) => identify(target) !== null}
         onShot={onShot}
         onExit={() => void actions.leave()}
         exitDisabled={!online}

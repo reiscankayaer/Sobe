@@ -94,14 +94,19 @@ export function readWant(payload: unknown): boolean {
   return value;
 }
 
-export function readColor(payload: unknown): Hsv {
-  const color = field(payload, 'color');
+export function readColor(payload: unknown, name: 'color' | 'legs'): Hsv {
+  const color = field(payload, name);
   const read = (key: keyof Hsv, max: number) => {
     const n = field(color, key);
     if (typeof n !== 'number' || !(n >= 0 && n <= max)) throw new GameError('INVALID_INPUT');
     return n;
   };
   return { h: read('h', 360), s: read('s', 1), v: read('v', 1) };
+}
+
+/** Bacaklar görünmediyse boş gelir. */
+export function readLegs(payload: unknown): Hsv | null {
+  return field(payload, 'legs') == null ? null : readColor(payload, 'legs');
 }
 
 export function readHit(payload: unknown): HitClaim | null {

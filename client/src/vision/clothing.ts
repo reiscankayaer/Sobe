@@ -1,5 +1,6 @@
 import { colorDistance, dominantColor, rgbToHsv, type Hsv } from '@lasertag/shared';
-import type { Hitbox, Limb, Point } from './hitbox.ts';
+import { chestOf, type Hitbox, type Limb, type Point } from './hitbox.ts';
+import { BODY_MATCH, PATCH_MATCH, type Outfit } from './recognize.ts';
 import type { Lock } from './useAimLoop.ts';
 
 const GRID = 24;
@@ -39,25 +40,42 @@ export function clothingColor(video: HTMLVideoElement, body: NonNullable<Hitbox[
   return dominantColor(readRegion(video, x, y, w, h))?.color ?? null;
 }
 
-/** Omuzla dirsek arasındaki kumaşın rengi. */
-function sleeveColor(video: HTMLVideoElement, { a, b, r }: Limb): Hsv | null {
-  // Omuz ve dirsek kıvrımı yerine orta kısım okunur.
+/** Kolun veya bacağın orta kısmındaki kumaşın rengi. */
+function limbColor(video: HTMLVideoElement, { a, b, r }: Limb): Hsv | null {
+  // Eklem kıvrımları yerine orta kısım okunur.
   const half = Math.max(1, r * INNER);
   const [x, y] = [(a.x + b.x) / 2 - half, (a.y + b.y) / 2 - half];
   if (x < 0 || y < 0 || x + 2 * half > video.videoWidth || y + 2 * half > video.videoHeight) return null;
   return dominantColor(readRegion(video, x, y, 2 * half, 2 * half))?.color ?? null;
 }
 
-/**
- * Hedefin kıyafetinden okunabilen renkler, en güvenilir olan önce. Kolundan vurulan kişinin gövdesi
- * duvarın arkasında olabilir; o zaman kol daha doğru renk verir.
- */
-export function targetColors(video: HTMLVideoElement, { zone, box, cloth }: Lock): Hsv[] {
-  if (cloth) return [cloth];
-  if (!box) return [];
-  const body = [box.body && clothingColor(video, box.body)];
-  const sleeves = box.limbs.filter((l) => l.sleeve).map((l) => sleeveColor(video, l));
-  return (zone === 'limb' ? [...sleeves, ...body] : [...body, ...sleeves]).filter((c) => c !== null);
+/** Hedefin üstünde okunabilen renkler; oyuncu bunlardan tanınır. */
+export function readOutfit(video: HTMLVideoElement, { zone, box, cloth }: Lock): Outfit {
+  if (cloth) return { tops: [{ color: cloth, max: PATCH_MATCH }], legs: [] };
+  if (!box) return { tops: [], legs: [] };
+  const { body, covered, limbs, size } = box;
+  const top = (color: Hsv | null, max: number) => (color ? [{ color, max }] : []);
+  return {
+    tops: [
+      ...(body ? top(clothingColor(video, covered ? chestOf(body) : body), BODY_MATCH) : []),
+      ...(zone === 'body' ? top(patchColor(video, size), PATCH_MATCH) : []),
+      ...limbs.filter((l) => l.sleeve).flatMap((l) => top(limbColor(video, l), PATCH_MATCH)),
+    ],
+    // Yarı örtülü kişide bacağın yerinde duvar olabilir.
+    legs: covered ? [] : legColors(video, box),
+  };
+}
+
+/** Bacaklar görünüyorsa pantolonun rengi. */
+export function legColors(video: HTMLVideoElement, box: Hitbox): Hsv[] {
+  return box.limbs.filter((l) => l.thigh).flatMap((l) => limbColor(video, l) ?? []);
+}
+
+/** Kare merkezindeki küçük parçanın rengi. `size`: hedefin gövde boyu (px). */
+function patchColor(video: HTMLVideoElement, size: number): Hsv | null {
+  const side = Math.max(4, size * 0.12);
+  const [x, y] = [(video.videoWidth - side) / 2, (video.videoHeight - side) / 2];
+  return dominantColor(readRegion(video, x, y, side, side))?.color ?? null;
 }
 
 /** Kişi algılanamazsa: kare merkezindeki kumaşın rengi. */
@@ -107,9 +125,7 @@ export function clothAtCenter(pixels: ArrayLike<number>, known: readonly Hsv[]):
  * kişide duvarı gövdeden ayırır. `size`: hedefin gövde boyu (px).
  */
 export function clothUnderAim(video: HTMLVideoElement, known: readonly Hsv[], size: number): Hsv | null {
-  const side = Math.max(4, size * 0.12);
-  const [x, y] = [(video.videoWidth - side) / 2, (video.videoHeight - side) / 2];
-  const seen = dominantColor(readRegion(video, x, y, side, side))?.color;
+  const seen = patchColor(video, size);
   if (!seen) return null;
   const best = known.reduce<Hsv | null>(
     (a, b) => (a && colorDistance(seen, a) <= colorDistance(seen, b) ? a : b),

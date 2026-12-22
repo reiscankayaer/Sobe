@@ -35,6 +35,7 @@ export interface Player {
   deaths: number;
   team: Team;
   color: Hsv | null;
+  legs: Hsv | null;
   money: number;
   /** Bu maçta kazandığı para; sonraki maçın başlangıç parasına eklenir. */
   earned: number;
@@ -103,6 +104,7 @@ export class Room {
       deaths: 0,
       team: this.smallerTeam(),
       color: null,
+      legs: null,
       money: this.startMoney,
       earned: 0,
       bonus: 0,
@@ -259,12 +261,13 @@ export class Room {
     this.changed();
   }
 
-  setColor(playerId: string, color: Hsv): void {
+  setColor(playerId: string, color: Hsv, legs: Hsv | null = null): void {
     if (this.phase !== 'lobby') throw new GameError('WRONG_PHASE');
     const player = this.players.get(playerId);
     // Tanıtılan oyuncu bu arada odadan çıkmış olabilir.
     if (!player) throw new GameError('INVALID_INPUT');
     player.color = color;
+    player.legs = legs;
     this.startIfReady();
     this.changed();
   }
@@ -355,6 +358,7 @@ export class Room {
         respawnAt: p.respawnAt,
         team: p.team,
         color: p.color,
+        legs: p.legs,
         weapon: p.weapon,
         owned: [...p.owned],
         medkits: p.medkits,
@@ -384,8 +388,8 @@ export class Room {
     const players = [...this.players.values()];
     const enough = players.length >= MODES[this.mode].minPlayers && this.hasRivals();
     if (!enough || !players.every((p) => p.ready && p.socketId !== null)) return;
-    // İkiden fazla kişide hedefin kim olduğu renkten anlaşılır; tanıtılmayan oyuncu vurulamazdı.
-    if (this.mode !== 'duel' && !players.every((p) => p.color)) return;
+    // Hedefin kim olduğu renkten anlaşılır; tanıtma olmadan yoldan geçen biri de rakip sayılırdı.
+    if (!players.every((p) => p.color)) return;
     this.resetWallets();
     this.clearReady();
     this.setPhase('prep', GAME.prepMs, () => this.startMatch());

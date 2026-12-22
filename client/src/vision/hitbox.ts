@@ -16,6 +16,8 @@ export interface Limb {
   r: number;
   /** Omuzla dirsek arası; gövde görünmezse kıyafet rengi buradan okunur. */
   sleeve: boolean;
+  /** Kalçayla diz arası; pantolon rengi buradan okunur. */
+  thigh: boolean;
 }
 export interface Hitbox {
   /** Dönebilen elips; `angle` kafanın yatıklığı (radyan). Yüz görünmüyorsa null. */
@@ -47,6 +49,10 @@ const UPPER_ARMS = [
   [11, 13],
   [12, 14],
 ] as const;
+const THIGHS = [
+  [23, 25],
+  [24, 26],
+] as const;
 const LIMBS = [
   { joints: UPPER_ARMS, r: 0.11 },
   {
@@ -58,13 +64,7 @@ const LIMBS = [
     ],
     r: 0.09,
   },
-  {
-    joints: [
-      [23, 25],
-      [24, 26],
-    ],
-    r: 0.16,
-  },
+  { joints: THIGHS, r: 0.16 },
   {
     joints: [
       [25, 27],
@@ -120,7 +120,13 @@ export function buildHitbox(landmarks: Landmark[], width: number, height: number
   const limbs = LIMBS.flatMap(({ joints, r }) =>
     joints
       .filter((pair) => pair.every((i) => landmarks[i] && visible(landmarks[i])))
-      .map(([a, b]): Limb => ({ a: px[a]!, b: px[b]!, r: r * torso, sleeve: joints === UPPER_ARMS })),
+      .map(([a, b]): Limb => ({
+        a: px[a]!,
+        b: px[b]!,
+        r: r * torso,
+        sleeve: joints === UPPER_ARMS,
+        thigh: joints === THIGHS,
+      })),
   );
 
   return { head: buildHead(landmarks, px, torso), body, covered, limbs, size: torso };
@@ -160,6 +166,15 @@ export function zoneAt(box: Hitbox, p: Point): Zone | null {
   // Gövdenin önündeki kol gövde sayılır.
   if (box.body && insideConvex(box.body, p)) return 'body';
   return box.limbs.some((limb) => distanceTo(limb, p) <= limb.r) ? 'limb' : null;
+}
+
+/** Gövdenin omuzlardan başlayan üst kısmı; yarı örtülü kişide kıyafet buradan okunur. */
+export function chestOf([a, b, c, d]: Point[]): Point[] {
+  const down = (from: Point, to: Point): Point => ({
+    x: from.x + (to.x - from.x) * CHEST,
+    y: from.y + (to.y - from.y) * CHEST,
+  });
+  return [a!, b!, down(b!, c!), down(a!, d!)];
 }
 
 /** Nokta gövdenin omuzlara yakın üst kısmında mı? */

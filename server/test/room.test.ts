@@ -9,6 +9,7 @@ const RED = { h: 0, s: 0.9, v: 0.8 };
 function setup(mode: GameMode, names: string[]) {
   const room = new Room('1234', mode, { onChange: () => {}, onKill, onEmpty });
   const players = names.map((n) => room.join(n, `s-${n}`));
+  if (mode === 'duel') players.forEach((p) => room.setColor(p.id, RED));
   return { room, players };
 }
 function playing(mode: GameMode, names: string[]) {
@@ -27,6 +28,16 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Room', () => {
+  it('1v1 de herkes tanıtılmadan başlamaz', () => {
+    const room = new Room('1234', 'duel', { onChange: () => {}, onKill, onEmpty });
+    const [ada, can] = [room.join('Ada', 's1'), room.join('Can', 's2')];
+    room.setColor(ada.id, RED);
+    [ada, can].forEach((p) => room.setReady(p.id, true));
+    expect(room.phase).toBe('lobby');
+    room.setColor(can.id, RED, RED);
+    expect(room.phase).toBe('prep');
+  });
+
   it('herkes hazır olunca geri sayar, oynatır ve süre dolunca bitirir', () => {
     const { room, players } = setup('duel', ['Ada', 'Can']);
     room.setReady(players[0]!.id, true);

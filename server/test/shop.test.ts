@@ -10,6 +10,7 @@ const START = ECONOMY.defaultStartMoney;
 function duel() {
   const room = new Room('1234', 'duel', { onChange: () => {}, onKill: () => {}, onEmpty: () => {} });
   const [ada, can] = [room.join('Ada', 's1'), room.join('Can', 's2')];
+  for (const p of [ada, can]) room.setColor(p.id, { h: 0, s: 1, v: 1 });
   const prep = () => [ada, can].forEach((p) => room.setReady(p.id, true));
   return { room, ada, can, prep };
 }

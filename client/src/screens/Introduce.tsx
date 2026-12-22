@@ -5,7 +5,7 @@ import { Button } from '../ui/Button.tsx';
 import { CameraVideo } from '../ui/CameraVideo.tsx';
 import { Crosshair } from '../ui/Crosshair.tsx';
 import { EyeStatus } from '../ui/EyeStatus.tsx';
-import { centerColor, clothingColor } from '../vision/clothing.ts';
+import { centerColor, clothingColor, legColors } from '../vision/clothing.ts';
 import { useEye } from '../vision/eye.ts';
 import { useAimLoop } from '../vision/useAimLoop.ts';
 
@@ -13,6 +13,8 @@ const SAMPLE_MS = 100;
 const SAMPLES = 15;
 /** Okumaların çoğu birbirine bu kadar yakın olmalı; yoksa kadrajda birden çok şey vardır. */
 const STEADY = 0.2;
+/** Pantolon rengi en az bu kadar okumada görünmelidir. */
+const LEG_SAMPLES = 8;
 const RING = 2 * Math.PI * 46;
 
 /** Ötekilere en yakın okuma; tek tük hatalı okumalar sonucu kaydırmaz. */
@@ -26,7 +28,8 @@ function typical(colors: Hsv[]): { color: Hsv; spread: number } {
 
 interface Props {
   name: string;
-  onDone: (color: Hsv) => void;
+  /** `legs`: pantolon rengi; bacaklar görünmediyse null. */
+  onDone: (color: Hsv, legs: Hsv | null) => void;
   onCancel: () => void;
 }
 
@@ -46,22 +49,26 @@ export function Introduce({ name, onDone, onCancel }: Props) {
 
   useEffect(() => {
     let colors: Hsv[] = [];
+    let legs: Hsv[] = [];
     const timer = setInterval(() => {
-      const body = lock.current?.box?.body;
+      const box = lock.current?.box;
       const v = video.current;
-      const color = v && (byHand ? centerColor(v) : body && clothingColor(v, body));
+      const color = v && (byHand ? centerColor(v) : box?.body && clothingColor(v, box.body));
       if (color) colors.push(color);
       else colors.pop();
+      if (color && box && !byHand && !box.covered) legs.push(...legColors(v, box));
       setProgress(colors.length / SAMPLES);
       if (colors.length < SAMPLES) return;
       const result = typical(colors);
       if (result.spread > STEADY) {
         colors = [];
+        legs = [];
         return;
       }
       clearInterval(timer);
       play('kill');
-      done.current(result.color);
+      const trousers = legs.length >= LEG_SAMPLES ? typical(legs) : null;
+      done.current(result.color, trousers && trousers.spread <= STEADY ? trousers.color : null);
     }, SAMPLE_MS);
     return () => clearInterval(timer);
   }, [lock, byHand]);
@@ -99,7 +106,7 @@ export function Introduce({ name, onDone, onCancel }: Props) {
             ? `${name} yaklaşsın, halkayı kıyafetiyle doldur.`
             : zone
               ? `${name} tanınıyor, sabit tut…`
-              : `Nişangâhı ${name} adlı oyuncunun gövdesine tut.`}
+              : `${name} boydan görünsün, nişangâhı gövdesine tut.`}
         </p>
         <div className="flex gap-2">
           {!byHand && (

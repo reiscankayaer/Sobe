@@ -13,22 +13,26 @@ import { CameraVideo } from '../ui/CameraVideo.tsx';
 import { Crosshair } from '../ui/Crosshair.tsx';
 import { EyeStatus } from '../ui/EyeStatus.tsx';
 import { useWakeLock } from '../ui/useWakeLock.ts';
-import { targetColors } from '../vision/clothing.ts';
+import { readOutfit } from '../vision/clothing.ts';
 import { useEye } from '../vision/eye.ts';
 import type { Zone } from '../vision/hitbox.ts';
-import { useAimLoop } from '../vision/useAimLoop.ts';
+import type { Outfit } from '../vision/recognize.ts';
+import { useAimLoop, type Lock } from '../vision/useAimLoop.ts';
 import { GunCanvas } from '../weapon/GunCanvas.tsx';
 import type { Weapon } from '../weapon/useWeapon.ts';
 import { SettingsButton } from './Settings.tsx';
 
 const NOTE_MS = 1_000;
+/** Nişandaki kişinin oyuncu olup olmadığı bu aralıkla yeniden okunur. */
+const CHECK_MS = 200;
 export const CHIP = 'rounded bg-coal/80 px-3 font-semibold text-white';
 
 export interface Target {
   zone: Zone;
-  /** Hedefin kıyafet rengini o anki kareden okur. */
-  /** Hedefin üstünden okunan kıyafet renkleri, en güvenilir olan önce. */
-  readColors: () => Hsv[];
+  /** Gövdesi duvarın arkasında; kıyafeti okunamayabilir. */
+  partial: boolean;
+  /** Hedefin kıyafet renklerini o anki kareden okur. */
+  readOutfit: () => Outfit;
 }
 export interface ShotResult {
   hit: boolean;
@@ -52,6 +56,8 @@ interface Props {
   status: ReactNode;
   /** Her atışta çağrılır; ıskada hedef null'dır. */
   onShot: (target: Target | null) => ShotResult;
+  /** Nişandaki kişi oyunda mı? Değilse nişangâh kilitlenmez. */
+  isPlayer?: (target: Target) => boolean;
   /** Kadrajda aynı anda aranan kişi sayısı. */
   maxPeople: number;
   /** Tanıtılmış oyuncuların kıyafet renkleri; duvardan çıkan kol bunlarla tanınır. */
@@ -78,6 +84,7 @@ export function CameraStage(props: Props) {
     kills,
     status,
     onShot,
+    isPlayer,
     maxPeople,
     known,
     onExit,
@@ -99,6 +106,25 @@ export function CameraStage(props: Props) {
   const { zone, lock } = useAimLoop(video, noOverlay, pose, false, maxPeople, scoped ? zoom : 1, known);
   useWakeLock();
 
+  const toTarget = ({ zone, box, cloth }: Lock): Target => ({
+    zone,
+    partial: !box?.body || box.covered,
+    readOutfit: () => (video.current ? readOutfit(video.current, { zone, box, cloth }) : { tops: [], legs: [] }),
+  });
+  const [stranger, setStranger] = useState(false);
+  const check = useRef(() => {});
+  useEffect(() => {
+    check.current = () => setStranger(Boolean(isPlayer && lock.current && !isPlayer(toTarget(lock.current))));
+  });
+  const aimed = zone !== null;
+  useEffect(() => {
+    check.current();
+    if (!aimed) return;
+    const timer = setInterval(() => check.current(), CHECK_MS);
+    return () => clearInterval(timer);
+  }, [aimed]);
+  const locked = aimed && !stranger;
+
   const { gun } = weapon;
   useEffect(() => gun.current?.setScoped(scoped), [gun, scoped]);
 
@@ -111,20 +137,15 @@ export function CameraStage(props: Props) {
   function fire() {
     if (!pose || downed || holdFire) return;
     // Hedef, atışın kendisi zaman almadan önce okunur.
-    const locked = lock.current;
+    const seen = lock.current;
     if (!weapon.fire()) return;
-    const result = onShot(
-      locked && {
-        zone: locked.zone,
-        readColors: () => (video.current ? targetColors(video.current, locked) : []),
-      },
-    );
+    const result = onShot(seen && toTarget(seen));
     // Son mermiden sonra şarjör kendiliğinden değişir; atış sunucuya önce ulaşmalı.
     weapon.reloadIfEmpty();
     if (result.note) setNote({ text: result.note });
-    if (!result.hit || !locked) return;
-    setHit((last) => ({ id: (last?.id ?? 0) + 1, zone: locked.zone }));
-    play(locked.zone === 'head' ? 'headshot' : 'hit');
+    if (!result.hit || !seen) return;
+    setHit((last) => ({ id: (last?.id ?? 0) + 1, zone: seen.zone }));
+    play(seen.zone === 'head' ? 'headshot' : 'hit');
   }
 
   return (
@@ -138,7 +159,7 @@ export function CameraStage(props: Props) {
       </div>
       <div hidden={Boolean(downed)}>
         <GunCanvas view={weapon.gun} weapon={weapon.id} />
-        {scoped ? <Scope locked={zone !== null} /> : pose && <Crosshair locked={zone !== null} />}
+        {scoped ? <Scope locked={locked} /> : pose && <Crosshair locked={locked} />}
         <Hitmarker hit={hit} />
         {note && (
           <p className={`${CHIP} pointer-events-none absolute top-[calc(50%+2.4rem)] left-1/2 -translate-x-1/2 py-0.5`}>

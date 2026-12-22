@@ -36,7 +36,7 @@ can kurallarını denetler. Değiştirilmiş bir istemci yine de hile yapabilir.
 ## Modlar
 | Mod | Kişi | Kural |
 |---|---|---|
-| `duel` | 2 | Tanıtma isteğe bağlıdır; tanıtılmazsa kadrajdaki herkes rakip sayılır |
+| `duel` | 2 | Tanıtma zorunludur; tanınmayan kişi vurulamaz |
 | `teams` | 2–8 | Sol ve sağ takım, en fazla 4'er kişi. Takım arkadaşı hasar almaz, skor takımındır |
 | `multi` | 3–8 | Herkes tek |
 
@@ -100,10 +100,13 @@ silah değiştirmek şarjörü doldurmaz ve yarım değişimi iptal eder.
 
 ## Oyuncuyu tanıtma ve renkten tanıma
 - Lobide "Tanıt" ile bir oyuncu kameraya bir kez tutulur; 15 okumanın ötekilere en yakını onun rengi olur
-  (`Introduce.tsx`, `shared/src/color.ts`). Renk herkes için geçerlidir. Takım ve herkes tek modunda zorunludur.
+  (`Introduce.tsx`, `shared/src/color.ts`). Renk herkes için geçerlidir. Bütün modlarda zorunludur.
+  Bacaklar görünürse pantolon rengi de okunur (`legs`).
 - İskelet yalnızca bu ekranda çizilir. Kişi algılanmazsa renk yakından, halkanın içinden okunur.
-- Atışta renk gövdeden, olmazsa kolun üst kısmından okunur; kol vuruşunda önce kola bakılır. Yüz rengi kullanılmaz.
-- En yakın renk seçilir. Hiçbiri yeterince yakın değilse atış boşa gider ("Tanınmayan kişi").
+- Atışta üst renk gövdeden, nişan noktasından, sonra kolun üst kısmından okunur (`recognize.ts`). Yüz rengi kullanılmaz.
+- En yakın renk seçilir. Hiçbiri yeterince yakın değilse veya pantolon uymuyorsa kişi oyunda değildir: nişangâh
+  kilitlenmez, atış boşa gider ("Oyunda olmayan kişi").
+- Duvardan yalnızca kafası çıkanın kıyafeti okunamaz; son 5 sn içinde tanınan oyuncu olduğu varsayılır (`Match.tsx`).
 - Sınır: benzer renkler ve çok loş ışık karışabilir. Lobi benzer renklerde uyarır.
 
 ## Ayarlar ve düğme yerleri

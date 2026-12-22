@@ -6,6 +6,7 @@ import {
   TEAM_LABEL,
   TEAM_SIZE,
   TEAMS,
+  type Hsv,
   type PlayerState,
   type RoomState,
   type Team,
@@ -52,9 +53,9 @@ export function Lobby({ room, playerId, online }: Props) {
       <Introduce
         name={subject.name}
         onCancel={() => setIntroducing(null)}
-        onDone={(color) => {
+        onDone={(color, legs) => {
           setIntroducing(null);
-          void actions.setColor(subject.id, color);
+          void actions.setColor(subject.id, color, legs);
         }}
       />
     );
@@ -62,6 +63,7 @@ export function Lobby({ room, playerId, online }: Props) {
 
   const sideOf = (p: PlayerState, index: number): Team => (teams ? p.team : TEAMS[index % 2]!);
   const twins = lookalikes(room.players);
+  const pale = room.players.find((p) => p.color && isPale(p.color));
 
   return (
     <>
@@ -113,6 +115,11 @@ export function Lobby({ room, playerId, online }: Props) {
             {twins[0].name} ile {twins[1].name} aynı renk giymiş, karışabilir. Biri farklı renk giysin.
           </p>
         )}
+        {!twins && pale && (
+          <p role="status" className="bg-coal px-3 py-1 text-center text-lg leading-tight font-semibold text-brass">
+            {pale.name} siyah, gri veya beyaz giymiş, yoldan geçenlerle karışabilir. Canlı renk giysin.
+          </p>
+        )}
         {eye.status === 'error' && (
           <p role="alert" className="bg-danger px-3 py-1 text-center text-lg leading-tight font-semibold text-white">
             {EYE_ERROR_TEXT[eye.error]}
@@ -148,10 +155,16 @@ function waitingFor({ mode, players }: RoomState, playerId: string): string {
     return mode === 'duel' ? 'Rakibin bekleniyor. Oda kodunu ona söyle.' : `${missing} oyuncu daha gerekli.`;
   if (mode === 'teams' && TEAMS.some((t) => !players.some((p) => p.team === t))) return 'İki takımda da oyuncu olmalı.';
   const stranger = players.find((p) => !p.color);
-  if (mode !== 'duel' && stranger?.id === playerId) return 'Bir arkadaşın seni kendi telefonuyla tanıtsın.';
-  if (mode !== 'duel' && stranger) return `${stranger.name} henüz kameraya tanıtılmadı.`;
+  if (stranger?.id === playerId) {
+    const other = players.find((p) => !p.color && p.id !== playerId);
+    return `${other ? `Sen ${other.name} için Tanıt'a bas, o da` : 'Arkadaşın'} seni kendi telefonuyla tanıtsın.`;
+  }
+  if (stranger) return `${stranger.name} tanıtılmadan maç başlamaz. Yanındaki Tanıt'a bas.`;
   return 'Herkes hazır olunca 30 saniyelik hazırlık başlar.';
 }
+
+/** Siyah, gri ve beyaz herkeste bulunur; oyuncuyu yabancıdan ayırmaz. */
+const isPale = ({ s, v }: Hsv) => s < 0.3 || v < 0.2;
 
 function lookalikes(players: PlayerState[]): [PlayerState, PlayerState] | null {
   for (const [i, a] of players.entries()) {
@@ -215,14 +228,14 @@ function Side({ side, title, players, me, hostId, online, onIntroduce, onMove }:
               {p.id === me?.id && <span className="font-medium text-fog"> (sen)</span>}
               {p.id === hostId && <span className="text-sm font-medium text-fog"> kurucu</span>}
             </span>
-            {!p.color && p.id !== me?.id && (
+            {p.id !== me?.id && (
               <button
                 type="button"
                 disabled={!online}
                 onClick={() => onIntroduce(p.id)}
-                className="min-h-9 shrink-0 touch-manipulation bg-steel px-3 font-bold text-white"
+                className={`min-h-9 shrink-0 touch-manipulation px-3 font-bold ${p.color ? 'bg-steel text-white' : 'bg-brass text-coal'}`}
               >
-                Tanıt
+                {p.color ? 'Yenile' : 'Tanıt'}
               </button>
             )}
             <span
