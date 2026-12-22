@@ -56,6 +56,8 @@ export function createApp() {
     // Algılama motoru 14 MB; sıkıştırılınca 4 MB'ın altına iner. Tarayıcı destekliyorsa derlemede hazırlanan
     // kopya gider, yoksa istek anında sıkıştırılır (küçük sunucuda yavaştır).
     app.use('/assets', (req, res, next) => {
+      // Algılama işçisi sayfanın CSP'sini almaz; görüntüyü gören kod dışarı bağlanamasın.
+      if (/worker/.test(req.path)) res.set('Content-Security-Policy', "connect-src 'self'");
       const name = basename(req.path);
       if (!packed.has(`${name}.br`)) return next();
       res.vary('Accept-Encoding');

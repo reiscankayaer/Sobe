@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { WEAPON_IDS, WEAPONS } from '@lasertag/shared';
-import { aimFrame, aimHold, cycleMotion, reloadMotion, rest } from '../src/weapon/motion.ts';
+import { aimFrame, aimHold, blowback, cycleMotion, reloadMotion, rest } from '../src/weapon/motion.ts';
 import { RIGS } from '../src/weapon/rigs.ts';
+import { Spring } from '../src/weapon/spring.ts';
 
 it.each(WEAPON_IDS)('%s doldurması sıçramadan başlar, akar ve yerine döner', (id) => {
   const rig = RIGS[id];
@@ -34,4 +35,26 @@ it('sürgülü silah nişanda önce kolu kaldırır, sonra çeker, sonunda ilk k
     if (f !== frames.at(-1)) frames.push(f);
   }
   expect(frames).toEqual([0, 1, 2, 1, 0]);
+});
+
+it('boş şarjörde sürgü geride bekler, doldurma bitince kapanır', () => {
+  expect(reloadMotion(RIGS.pistol, 0.3, true).bolt).toBe(1);
+  expect(reloadMotion(RIGS.pistol, 0.3).bolt).toBe(0);
+  expect(reloadMotion(RIGS.pistol, 1, true).bolt).toBe(0);
+  expect(reloadMotion(RIGS.ak, 0.3, true).bolt).toBe(0); // AK'nin sürgüsü geride kalmaz
+});
+
+it('mekanizma en hızlı silahta bile bir sonraki atıştan önce kapanır', () => {
+  const fastest = Math.min(...WEAPON_IDS.map((id) => WEAPONS[id].fireCooldownMs));
+  expect(blowback(0.022)).toBe(1);
+  expect(blowback(fastest / 1000)).toBe(0);
+});
+
+it('yay yavaş karelerde de patlamaz ve yerine oturur', () => {
+  const spring = new Spring(620, 42);
+  spring.push(30);
+  let peak = 0;
+  for (let i = 0; i < 40; i++) peak = Math.max(peak, Math.abs(spring.step(0, 0.05)));
+  expect(peak).toBeLessThan(2);
+  expect(spring.value).toBeCloseTo(0, 3);
 });

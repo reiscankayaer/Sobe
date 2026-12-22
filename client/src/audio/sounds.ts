@@ -1,7 +1,7 @@
 import { RELOAD_CUES } from '../weapon/reloadCues.ts';
 import type { Rig } from '../weapon/rigs.ts';
 
-// Her ses, verilen anda çalacak düğümleri kurar. Dosya kullanılmaz.
+// Her ses, verilen anda çalacak düğümleri kurar. Silah sesleri, gerçek kayıtlar inene kadar buradan çalar.
 type Out = AudioNode;
 
 const noiseCache = new WeakMap<BaseAudioContext, AudioBuffer>();

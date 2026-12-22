@@ -66,6 +66,17 @@ npm run dev
 - Yalnızca bacağı görünen kişi vurulamaz. Yalnızca kolu görünen kişi, canlı renkli ve uzun kolluysa vurulabilir.
 - İsabete telefon karar verir; değiştirilmiş bir istemci hile yapabilir.
 
+## Sesler
+
+Hepsi CC0 (kullanımı serbest) kayıtlardır:
+- Atışlar: [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) (Ben Jaszczak ve ekibi)
+- AK-47 sürgüsü: [ceremonialchapstick](https://freesound.org/s/142892/); şarjörü (airsoft): [serøutōnin--deprivəd](https://freesound.org/s/674742/)
+- M4 ve SCAR şarjörü, sürgüsü: [jackthemurray](https://freesound.org/s/393732/)
+- Tabanca ve Uzi şarjörü: [handgun reload](https://opengameart.org/content/handgun-reload-sound-effect)
+- Keskin nişancı sürgüsü (Mauser K98): [AugustSandberg](https://freesound.org/s/508747/)
+- Pompa: [Zott820](https://freesound.org/s/370344/); fişek sürme: [Dentrabert](https://freesound.org/s/673317/)
+- Çiftenin kapanması (airsoft): [gun reload sounds](https://opengameart.org/content/gun-reload-sounds)
+
 ## Teknik
 
 React, Vite, Tailwind, Socket.io, Express ve [MediaPipe Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker).

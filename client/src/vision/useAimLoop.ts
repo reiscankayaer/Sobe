@@ -1,18 +1,18 @@
 import type { Hsv } from '@lasertag/shared';
-import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { clothInSight, clothUnderAim } from './clothing.ts';
 import { drawDebug } from './drawDebug.ts';
 import { buildHitbox, findAim, onChest, type Hitbox, type Landmark, type Zone } from './hitbox.ts';
+import type { PoseEngine } from './pose.ts';
 
 /** Tek karelik kayıplarda kilit titremesin diye kısa süre korunur. */
 const LOCK_HOLD_MS = 120;
 const STATS_INTERVAL_MS = 500;
 /**
- * Algılama ana iş parçacığını kilitler. Her algılamadan sonra süresinin bu oranı kadar
- * ara verilir ki yavaş telefonda da düğmeler ve silah animasyonu akıcı kalsın.
+ * Her algılamadan sonra süresinin bu oranı kadar ara verilir. Arka planda bu, telefonu serin tutar;
+ * çizimle aynı iş parçacığında ise düğmeler ve silah animasyonu için zorunludur.
  */
-const REST_RATIO = 0.5;
+const REST_RATIO = { background: 0.2, foreground: 0.5 };
 /**
  * Model, karede küçük kalan kişiyi bulamaz. Tam bakışta kimse çıkmazsa sonraki kare,
  * ortası bu oranda yakınlaştırılarak taranır; nişan zaten ortada olduğundan kayıp olmaz.
@@ -52,7 +52,7 @@ export interface AimStats {
 export function useAimLoop(
   video: RefObject<HTMLVideoElement | null>,
   canvas: RefObject<HTMLCanvasElement | null>,
-  pose: PoseLandmarker | null,
+  pose: PoseEngine | null,
   debug: boolean,
   /** Aynı anda aranan kişi sayısı. 1 olunca kişi algılayıcı her karede çalışmaz; süre yarıdan aza iner. */
   maxPeople: number,
@@ -92,32 +92,40 @@ export function useAimLoop(
     let restUntil = 0;
     let far = false;
     let idleFrames = 0;
-    const crop = document.createElement('canvas');
-    const cropCtx = crop.getContext('2d')!;
+    let busy = false;
+    let active = true;
+    const rest = pose.background ? REST_RATIO.background : REST_RATIO.foreground;
     let sample = { from: performance.now(), frames: 0, busy: 0 };
 
     const step = () => {
       raf = requestAnimationFrame(step);
       const v = video.current;
+      if (busy) return;
       // Kamera ekrandan yavaştır; aynı kare iki kez işlenmez.
       if (!v || v.readyState < v.HAVE_CURRENT_DATA || !v.videoWidth || v.currentTime === lastFrame) return;
       const now = performance.now();
       if (now < restUntil) return;
       lastFrame = v.currentTime;
+      busy = true;
+      look(v, now)
+        .catch((err: unknown) => console.error(err))
+        .finally(() => (busy = false));
+    };
 
+    const look = async (v: HTMLVideoElement, now: number) => {
       const [w, h] = [v.videoWidth, v.videoHeight];
       const z = zoomRef.current * (far ? FAR_LOOK : 1);
-      let landmarks: Landmark[][];
-      if (z > 1) {
-        const [cw, ch] = [Math.round(w / z), Math.round(h / z)];
-        if (crop.width !== cw || crop.height !== ch) [crop.width, crop.height] = [cw, ch];
-        cropCtx.drawImage(v, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, cw, ch);
-        // Kırpılmış karedeki konumlar tam kareye geri taşınır; sonrası iki durumda da aynıdır.
-        const back = (n: number) => 0.5 + (n - 0.5) / z;
-        landmarks = pose
-          .detectForVideo(crop, now)
-          .landmarks.map((person) => person.map((l) => ({ ...l, x: back(l.x), y: back(l.y) })));
-      } else landmarks = pose.detectForVideo(v, now).landmarks;
+      const [cw, ch] = [Math.round(w / z), Math.round(h / z)];
+      const found = await pose.detect(
+        v,
+        { x: Math.round((w - cw) / 2), y: Math.round((h - ch) / 2), width: cw, height: ch },
+        now,
+      );
+      // Beklerken maç bitmiş, dürbün açılmış veya kapanmış olabilir.
+      if (!active || zoomRef.current * (far ? FAR_LOOK : 1) !== z) return;
+      // Kırpılmış karedeki konumlar tam kareye geri taşınır; sonrası iki durumda da aynıdır.
+      const back = (n: number) => 0.5 + (n - 0.5) / z;
+      const landmarks: Landmark[][] = found.map((person) => person.map((l) => ({ ...l, x: back(l.x), y: back(l.y) })));
       const boxes = landmarks.map((l) => buildHitbox(l, w, h, z));
       // Video object-cover ile ortalandığından ekran merkezi her zaman kare merkezidir.
       const center = { x: w / 2, y: h / 2 };
@@ -149,7 +157,7 @@ export function useAimLoop(
 
       sample.frames++;
       const took = performance.now() - now;
-      restUntil = now + took * (1 + REST_RATIO);
+      restUntil = now + took * (1 + rest);
       sample.busy += took;
       if (debugRef.current) {
         const c = canvas.current;
@@ -172,9 +180,8 @@ export function useAimLoop(
         sample = { from: now, frames: 0, busy: 0 };
       }
     };
-    let active = true;
     pose
-      .setOptions({ numPoses: maxPeople })
+      .setPeople(maxPeople)
       .catch((err: unknown) => console.error(err))
       .finally(() => {
         if (active) raf = requestAnimationFrame(step);

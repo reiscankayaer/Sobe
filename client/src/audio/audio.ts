@@ -1,4 +1,6 @@
-import type { Rig } from '../weapon/rigs.ts';
+import type { WeaponId } from '@lasertag/shared';
+import { RIGS } from '../weapon/rigs.ts';
+import { cycleParts, partSamples, reloadParts, shotSample } from './samples.ts';
 import { cycleSound, reloadSound, SOUNDS } from './sounds.ts';
 
 let ctx: AudioContext | null = null;
@@ -33,12 +35,17 @@ export function play(name: keyof typeof SOUNDS): void {
   if (ctx?.state === 'running' && master) SOUNDS[name](ctx, master, ctx.currentTime);
 }
 
-/** Silahın atış sesi; pompalı ve sürgülü silahta kurma sesiyle birlikte. */
-export function playShot(rig: Rig): void {
-  play(rig.sound);
-  if (rig.cycle && ctx?.state === 'running' && master) cycleSound(ctx, master, ctx.currentTime, rig.cycle);
+/** Silahın gerçek kaydı; henüz inmediyse sentez sesi. Pompalı ve sürgülüde kurma sesiyle birlikte. */
+export function playShot(id: WeaponId): void {
+  if (ctx?.state !== 'running' || !master) return;
+  const rig = RIGS[id];
+  if (!shotSample(ctx, master, id)) play(rig.sound);
+  if (rig.cycle && !partSamples(ctx, master, id, cycleParts(rig))) cycleSound(ctx, master, ctx.currentTime, rig.cycle);
 }
 
-export function playReload(rig: Rig, durationMs: number): void {
-  if (ctx?.state === 'running' && master) reloadSound(ctx, master, ctx.currentTime, rig.reload, durationMs);
+export function playReload(id: WeaponId, durationMs: number): void {
+  if (ctx?.state !== 'running' || !master) return;
+  const { reload } = RIGS[id];
+  if (!partSamples(ctx, master, id, reloadParts(reload, durationMs)))
+    reloadSound(ctx, master, ctx.currentTime, reload, durationMs);
 }

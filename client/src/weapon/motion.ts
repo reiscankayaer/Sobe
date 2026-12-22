@@ -133,8 +133,41 @@ function breakOpen(rig: Rig, p: number): Motion {
 
 const RELOADS = { mag: magazine, shells, break: breakOpen };
 
-/** Doldurmanın `p` (0–1) anındaki duruş. */
-export const reloadMotion = (rig: Rig, p: number): Motion => RELOADS[rig.reload](rig, p);
+/** Doldurmanın `p` (0–1) anındaki duruş. `empty`: son mermi atıldı, sürgü geride bekliyor. */
+export function reloadMotion(rig: Rig, p: number, empty = false): Motion {
+  const m = RELOADS[rig.reload](rig, p);
+  if (empty && rig.holdOpen && p < RELOAD_CUES.mag.forward - 0.02) m.bolt = 1;
+  return m;
+}
+
+/** Mekanizmanın silahı sarstığı doldurma anları ve sertlikleri. */
+export function reloadJolts(rig: Rig): readonly (readonly [at: number, force: number])[] {
+  if (rig.reload === 'mag') {
+    const { out, in: seat, back, forward } = RELOAD_CUES.mag;
+    return [
+      [out, -0.4],
+      [seat, 1],
+      [back, 0.35],
+      [forward, -0.7],
+    ];
+  }
+  if (rig.reload === 'shells') {
+    const { count, until, push, back, forward } = RELOAD_CUES.shells;
+    const pushes = Array.from({ length: count }, (_, i) => [((i + push) / count) * until, 0.4] as const);
+    return [...pushes, [back, 0.6], [forward, -0.8]];
+  }
+  const { open, in: seat, close } = RELOAD_CUES.break;
+  return [
+    [open, 0.6],
+    [seat, 0.4],
+    [close, -1.2],
+  ];
+}
+
+/** Kendi kuran silahın sürgüsü (saniye): gazla hızla geri gider, yayla kapanır. */
+const BLOWBACK_S = { back: 0.022, home: 0.075 };
+export const blowback = (t: number): number =>
+  t < BLOWBACK_S.back ? smooth(0, BLOWBACK_S.back, t) : 1 - smooth(BLOWBACK_S.back, BLOWBACK_S.home, t);
 
 /** Atıştan `t` saniye sonra elle kurulan silahın duruşu. */
 export function cycleMotion(rig: Rig, t: number): Motion {

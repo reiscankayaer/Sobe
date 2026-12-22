@@ -35,6 +35,8 @@ export interface Rig {
   /** Kırılan namlunun menteşesi ve açısı. */
   hinge?: { at: Point; angle: number };
   cycle?: Cycle;
+  /** Son mermiden sonra sürgü geride kalır; doldurmanın sonunda kapanır. */
+  holdOpen?: boolean;
   /** Sol kol gövdenin arkasında durur. */
   armBehind?: boolean;
   /** Ele alınca gösterilen açılar. `mirror`, ana karenin aynadaki halidir. */
@@ -58,6 +60,7 @@ export const RIGS: Record<WeaponId, Rig> = {
     load: [850, 660],
     magDir: [-0.1, 1],
     bolt: { travel: [40, 38], hand: [860, 560] },
+    holdOpen: true,
     armBehind: true,
     turns: ['mirror'],
   },
@@ -133,6 +136,7 @@ export const RIGS: Record<WeaponId, Rig> = {
     load: [835, 690],
     magDir: [-0.3, 1],
     bolt: { travel: [70, 13], hand: [1045, 430] },
+    holdOpen: true,
     turns: ['turn', 'mirror'],
   },
   dp12: {
@@ -163,6 +167,7 @@ export const RIGS: Record<WeaponId, Rig> = {
     load: [840, 680],
     magDir: [-0.22, 1],
     bolt: { travel: [118, 22], hand: [765, 372] },
+    holdOpen: true,
     turns: ['turn', 'mirror'],
   },
   sniper: {

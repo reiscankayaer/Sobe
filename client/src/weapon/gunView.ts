@@ -1,8 +1,19 @@
 import type { WeaponId } from '@lasertag/shared';
 import { loadGun, type GunImages, type Layer } from './gunImages.ts';
-import { aimFrame, aimHold, cycleMotion, reloadMotion, rest, smooth, type Motion } from './motion.ts';
+import {
+  aimFrame,
+  aimHold,
+  blowback,
+  cycleMotion,
+  reloadJolts,
+  reloadMotion,
+  rest,
+  smooth,
+  type Motion,
+} from './motion.ts';
 import { RELOAD_CUES } from './reloadCues.ts';
 import { RIGS, type Point, type Rig } from './rigs.ts';
+import { Spring } from './spring.ts';
 
 const FRAME = { width: 1344, height: 756 };
 /** Kesik kol ve dipçik kenarları, silah oynayınca görünmesin diye bu kadar uzatılır. */
@@ -17,6 +28,24 @@ const AIM_OUT_S = 0.24;
 const FLIP_S = 0.24;
 const HOLD_S = 0.45;
 
+/** Duman bu sürede dağılır; hedefi örtmesin diye soluk ve az sayıdadır. */
+const SMOKE_S = 0.7;
+const MAX_SMOKE = 8;
+
+function smokeSprite(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const puff = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  puff.addColorStop(0, 'rgba(205,205,200,.5)');
+  puff.addColorStop(0.5, 'rgba(190,190,188,.2)');
+  puff.addColorStop(1, 'rgba(180,180,180,0)');
+  ctx.fillStyle = puff;
+  ctx.fillRect(0, 0, 64, 64);
+  return c;
+}
+
+/** Her atışta başka görünsün diye alev dilleri rastgele uzunluktadır. */
 function flashSprite(): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
@@ -31,7 +60,7 @@ function flashSprite(): HTMLCanvasElement {
   // Yıldız biçimli alev dilleri
   ctx.beginPath();
   for (let i = 0; i < 20; i++) {
-    const r = i % 2 ? 20 : 44 + ((i * 7) % 5) * 4;
+    const r = i % 2 ? 14 + Math.random() * 10 : 34 + Math.random() * 28;
     ctx.lineTo(Math.cos((i / 20) * Math.PI * 2) * r, Math.sin((i / 20) * Math.PI * 2) * r);
   }
   ctx.fill();
@@ -72,6 +101,14 @@ function drawShell(ctx: CanvasRenderingContext2D, x: number, y: number, angle: n
   ctx.restore();
 }
 
+interface Smoke {
+  x: number;
+  y: number;
+  vx: number;
+  age: number;
+  size: number;
+}
+
 interface Casing {
   x: number;
   y: number;
@@ -89,7 +126,8 @@ export class GunView {
   private readonly canvas = document.createElement('canvas');
   private readonly ctx = this.canvas.getContext('2d')!;
   private readonly resizer: ResizeObserver;
-  private readonly flash = flashSprite();
+  private readonly flashes = [flashSprite(), flashSprite(), flashSprite()];
+  private readonly smokeImage = smokeSprite();
   private readonly images: Partial<Record<WeaponId, GunImages>> = {};
   private weapon: WeaponId;
   private width = 1;
@@ -100,11 +138,25 @@ export class GunView {
   private raf = 0;
   private last = performance.now();
   private time = 0;
-  /** Geri tepme yayı: konum ve hız. */
+  /** Geri tepme: sert ve kısa darbe. */
+  private readonly recoil = new Spring(620, 42);
+  /** Namlunun kalkması: yavaş oturur, seri atışta birikir. */
+  private readonly climb = new Spring(95, 13);
+  private readonly yaw = new Spring(150, 15);
+  /** Doldururken ve silah değiştirirken elin ağırlığı: hareketi gecikmeyle izler. */
+  private readonly follow = {
+    x: new Spring(480, 36),
+    y: new Spring(480, 34),
+    angle: new Spring(420, 31),
+    low: new Spring(520, 36),
+  };
   private kick = 0;
-  private kickSpeed = 0;
   private side = 0;
-  private boltBack = 0;
+  /** Son mermi atıldı; sürgü doldurmaya kadar geride kalır. */
+  private empty = false;
+  private flashShape = 0;
+  private smoke: Smoke[] = [];
+  private smoked = true;
   private flashLeft = 0;
   private flashAngle = 0;
   private sinceShot = Infinity;
@@ -159,14 +211,19 @@ export class GunView {
     if (held) this.inspecting = null;
   }
 
-  fire(): void {
+  /** `last`: şarjördeki son mermi. */
+  fire(last = false): void {
     const rig = RIGS[this.weapon];
     this.inspecting = null;
     this.sinceShot = 0;
-    this.kickSpeed += 15 * rig.kick;
+    this.recoil.push((13.5 + Math.random() * 3) * rig.kick);
+    this.climb.push((0.75 + Math.random() * 0.3) * Math.sqrt(rig.kick));
     this.side = (Math.random() - 0.5) * 2;
-    this.boltBack = rig.cycle ? 0 : 1;
+    this.yaw.push(this.side * 0.45 * rig.kick);
+    this.empty = last;
+    this.flashShape = Math.floor(Math.random() * this.flashes.length);
     this.flashLeft = FLASH_S;
+    this.smoked = false;
     this.flashAngle = Math.random() * Math.PI * 2;
     // Pompalı ve sürgülü silahta kovan, kurma sırasında çıkar.
     if (!rig.cycle) this.eject();
@@ -174,11 +231,13 @@ export class GunView {
 
   startReload(durationMs: number): void {
     this.inspecting = null;
+    this.sinceShot = Infinity;
     this.reload = { elapsed: 0, duration: durationMs / 1000 };
   }
 
   cancelReload(): void {
     this.reload = null;
+    this.empty = false;
   }
 
   dispose(): void {
@@ -270,15 +329,16 @@ export class GunView {
   }
 
   private draw(dt: number): void {
-    // Sert geri tepme, taşmadan dönüş. Adım bölünür; yavaş karelerde yay kararlı kalır.
-    for (let i = 0; i < 4; i++) {
-      this.kickSpeed += (-620 * this.kick - 42 * this.kickSpeed) * (dt / 4);
-      this.kick += this.kickSpeed * (dt / 4);
-    }
-    this.boltBack = Math.max(0, this.boltBack - dt / 0.09);
+    this.kick = this.recoil.step(0, dt);
+    this.climb.step(0, dt);
+    this.yaw.step(0, dt);
     const lowered = this.advanceSwap(dt);
     const rig = RIGS[this.weapon];
     const motion = this.advanceAction(rig, dt);
+    this.follow.x.step(motion.x, dt);
+    this.follow.y.step(motion.y, dt);
+    this.follow.angle.step(motion.angle, dt);
+    this.follow.low.step(lowered, dt);
 
     const { ctx } = this;
     ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
@@ -291,13 +351,15 @@ export class GunView {
     if (!this.aiming() || this.aim > 0.6) this.flashLeft -= dt;
     if (!images || this.scoped) {
       this.casings = [];
+      this.smoke = [];
       return;
     }
     if (this.inspecting === null || !this.drawInspect(rig, images, dt)) {
       const aim = smooth(0, 1, this.aim);
-      if (aim < 0.65) this.drawTurning(aim, () => this.drawHeld(rig, images, motion, lowered));
+      if (aim < 0.65) this.drawTurning(aim, () => this.drawHeld(rig, images, motion));
       if (aim > 0.3) this.drawAim(rig, images, motion, aim);
     }
+    this.drawSmoke(dt);
     this.drawCasings(dt);
   }
 
@@ -309,7 +371,7 @@ export class GunView {
     if (p >= 0.4 && this.weapon !== this.swap.next) {
       this.weapon = this.swap.next;
       this.sinceShot = Infinity;
-      this.boltBack = 0;
+      this.empty = false;
     }
     if (p < 1) return p < 0.4 ? smooth(0, 0.4, p) : 1 - smooth(0.4, 1, p);
     this.swap = null;
@@ -327,15 +389,31 @@ export class GunView {
         this.throwCasing(rig, rig.load, 1);
         this.throwCasing(rig, rig.load, 1);
       }
-      if (p < 1) return reloadMotion(rig, p);
+      for (const [at, force] of reloadJolts(rig)) if (before < at && p >= at) this.jolt(force);
+      if (p < 1) return reloadMotion(rig, p, this.empty);
       this.reload = null;
+      this.empty = false;
     }
     const before = this.sinceShot;
     this.sinceShot += dt;
-    if (rig.cycle && before < rig.cycle.back && this.sinceShot >= rig.cycle.back) this.eject();
+    if (rig.cycle) {
+      const { back, close } = rig.cycle;
+      if (before < back && this.sinceShot >= back) {
+        this.eject();
+        this.jolt(0.4);
+      }
+      if (before < close && this.sinceShot >= close) this.jolt(-0.6);
+    }
     const motion = cycleMotion(rig, this.sinceShot);
-    motion.bolt = Math.max(motion.bolt, this.boltBack);
+    if (!rig.cycle) motion.bolt = this.empty && rig.holdOpen ? 1 : blowback(this.sinceShot);
     return motion;
+  }
+
+  /** Mekanizmanın çarpması silahı kısa süre sarsar. */
+  private jolt(force: number): void {
+    this.follow.y.push(-force * 420);
+    this.follow.angle.push(force * 1.1);
+    this.follow.x.push((Math.random() - 0.5) * 120);
   }
 
   /** Yan duran silah, namlusu nişangâha dönüyormuş gibi ortaya doğru daralır. */
@@ -363,16 +441,21 @@ export class GunView {
     ctx.scale(scale, scale);
     // Pompa veya sürgü çekilirken silah hafifçe iner ve yatar; tepmede kalkıp göze yaklaşır.
     const work = rig.cycle ? motion.bolt : 0;
-    ctx.translate(settle * 130 + this.side * this.kick * 14, settle * 90 + work * 26 - this.kick * 110);
-    ctx.rotate(settle * 0.25 + work * 0.05 + this.side * this.kick * 0.06);
+    ctx.translate(
+      settle * 130 + this.side * this.kick * 14 + this.yaw.value * 260,
+      settle * 90 + work * 26 - this.kick * 95 - this.climb.value * 380 + Math.sin(this.time * 1.9) * 1.5,
+    );
+    ctx.rotate(settle * 0.25 + work * 0.05 + this.side * this.kick * 0.06 + this.yaw.value * 0.5);
     const near = 1 + this.kick * 0.3;
     ctx.scale(near, near);
-    if (this.flashLeft > 0 && aim > 0.6) {
+    const lit = this.flashLeft > 0 && aim > 0.6;
+    if (lit) {
+      this.puff(this.width / 2, this.height / 2 + scale * 20, scale * rig.flash);
       const size = 300 * rig.flash;
       ctx.save();
       ctx.translate(0, 34);
       ctx.rotate(this.flashAngle);
-      ctx.drawImage(this.flash, -size / 2, -size / 2, size, size);
+      ctx.drawImage(this.flashes[this.flashShape]!, -size / 2, -size / 2, size, size);
       ctx.restore();
     }
     ctx.translate(-AIM.x, -AIM.y);
@@ -380,36 +463,83 @@ export class GunView {
     ctx.drawImage(image, 0, 0);
     // Alttan kesilen kollar, silah oynayınca boşluk bırakmasın.
     ctx.drawImage(image, 0, h - 2, w, 1, 0, h - 1, w, BLEED);
+    if (lit) this.lightUp(AIM.x, AIM.y + 34, 330 * rig.flash);
     ctx.restore();
   }
 
-  private drawHeld(rig: Rig, images: GunImages, motion: Motion, lowered: number): void {
+  private drawHeld(rig: Rig, images: GunImages, motion: Motion): void {
     const { ctx } = this;
     const { scale, x, y } = this.place(rig);
-    const sway = Math.sin(this.time * 1.7) * 4;
-    const bob = Math.sin(this.time * 2.3) * 3.5 + 3.5;
+    // Nefes ve el titremesi: birbirine katı olmayan hızlar aynı hareketi tekrar ettirmez.
+    const sway = Math.sin(this.time * 1.1) * 5 + Math.sin(this.time * 2.7) * 1.6;
+    const bob = Math.sin(this.time * 2.2) * 4 + Math.sin(this.time * 3.9) * 1.2 + 5;
+    const lowered = this.follow.low.value;
+    const climb = this.climb.value;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
     // Silah, sağ elin çevresinde döner.
     const pivot: Point = [1000, 700];
     ctx.translate(
-      pivot[0] + sway + motion.x + this.kick * 90,
-      pivot[1] + bob + motion.y + this.kick * 34 + lowered * 620,
+      pivot[0] + sway + this.follow.x.value + this.kick * 90 + this.yaw.value * 160,
+      pivot[1] + bob + this.follow.y.value + this.kick * 30 - climb * 60 + lowered * 620,
     );
-    ctx.rotate(motion.angle + this.kick * 0.11 + this.side * this.kick * 0.03 - lowered * 0.5);
+    ctx.rotate(
+      this.follow.angle.value +
+        Math.sin(this.time * 1.3) * 0.004 +
+        this.kick * 0.08 +
+        climb * 0.9 +
+        this.side * this.kick * 0.03 -
+        lowered * 0.5,
+    );
     // Geri tepmede silah kameraya yaklaşır.
     ctx.scale(1 + this.kick * 0.06, 1 + this.kick * 0.06);
     ctx.translate(-pivot[0], -pivot[1]);
     this.drawParts(rig, images, motion);
     if (this.flashLeft > 0) {
+      this.lightUp(rig.muzzle[0], rig.muzzle[1], 620 * rig.flash);
+      const tip = ctx.getTransform().transformPoint({ x: rig.muzzle[0], y: rig.muzzle[1] });
+      this.puff(tip.x / this.pixelRatio, tip.y / this.pixelRatio, scale * rig.flash);
       const size = 330 * rig.flash;
       ctx.translate(rig.muzzle[0], rig.muzzle[1]);
       ctx.rotate(this.flashAngle);
       ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(this.flash, -size / 2, -size / 2, size, size);
+      ctx.drawImage(this.flashes[this.flashShape]!, -size / 2, -size / 2, size, size);
     }
     ctx.restore();
+  }
+
+  /** Alev, yalnızca silahın ve ellerin üstüne düşen sıcak bir ışık verir. */
+  private lightUp(x: number, y: number, radius: number): void {
+    const { ctx } = this;
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    glow.addColorStop(0, 'rgba(255,200,110,.55)');
+    glow.addColorStop(0.4, 'rgba(255,150,60,.22)');
+    glow.addColorStop(1, 'rgba(255,120,40,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    ctx.restore();
+  }
+
+  private puff(x: number, y: number, size: number): void {
+    // Bir atış, alevin göründüğü ilk karede tek duman bırakır.
+    if (this.smoked || this.smoke.length >= MAX_SMOKE) return;
+    this.smoked = true;
+    this.smoke.push({ x, y, vx: (Math.random() - 0.5) * 40, age: 0, size: 150 * size });
+  }
+
+  private drawSmoke(dt: number): void {
+    const { ctx } = this;
+    this.smoke = this.smoke.filter((s) => (s.age += dt) < SMOKE_S);
+    for (const s of this.smoke) {
+      const p = s.age / SMOKE_S;
+      const size = s.size * (0.6 + p * 1.7);
+      ctx.globalAlpha = 0.55 * (1 - p) * smooth(0, 0.12, p);
+      ctx.drawImage(this.smokeImage, s.x + s.vx * p - size / 2, s.y - p * s.size * 0.7 - size / 2, size, size);
+    }
+    ctx.globalAlpha = 1;
   }
 
   private drawParts(rig: Rig, images: GunImages, m: Motion): void {
@@ -484,7 +614,7 @@ export class GunView {
         ctx.translate(this.width, 0);
         ctx.scale(-1, 1);
       }
-      this.drawHeld(rig, images, rest(rig), 0);
+      this.drawHeld(rig, images, rest(rig));
     } else {
       const layer = index === 0 ? images.turn1 : images.turn2;
       const height = Math.min(this.height, this.width * 0.62) * 0.96;
@@ -515,7 +645,8 @@ export class GunView {
       ctx.save();
       ctx.translate(c.x, c.y);
       ctx.rotate(c.angle);
-      ctx.scale(c.size, c.size);
+      // Havada takla atan kovan, dönerken kısalıp uzar.
+      ctx.scale(c.size * (0.55 + 0.45 * Math.abs(Math.cos(c.angle * 0.7))), c.size);
       ctx.fillStyle = '#7d5a1c';
       ctx.fillRect(-32, -9, 64, 18);
       ctx.fillStyle = '#eec566';

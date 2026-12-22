@@ -1,13 +1,12 @@
-import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import { useSyncExternalStore } from 'react';
 import { CameraFailure, openCamera, type CameraError } from './camera.ts';
-import { loadPose } from './pose.ts';
+import { loadPose, type PoseEngine } from './pose.ts';
 
 /** Kamera ve iskelet modelinin ortak durumu. Lobide hazırlanır, maçta kullanılır. */
 type EyeState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'ready'; stream: MediaStream; pose: PoseLandmarker }
+  | { status: 'ready'; stream: MediaStream; pose: PoseEngine }
   | { status: 'error'; error: CameraError | 'MODEL' };
 
 export const EYE_ERROR_TEXT: Record<CameraError | 'MODEL', string> = {

@@ -11,7 +11,7 @@ client/   Vite + React
   vision/   Kamera, PoseLandmarker, hitbox, tanıtma ekranındaki iskelet çizimi
   settings.ts  Nişangâh ve düğme yerleri (telefonda saklanır)
   weapon/   Şarjör kuralları, silah katmanları ve animasyonlar
-  audio/    Web Audio ses sentezi
+  audio/    Gerçek silah kayıtları (`samples.ts`) ve sentezlenen öteki sesler (`sounds.ts`)
   hud/      Can, skor, kill feed, düğmeler, hitmarker, hasar efekti
 ```
 
@@ -94,7 +94,11 @@ silah değiştirmek şarjörü doldurmaz ve yarım değişimi iptal eder.
 - **Nişan:** boşta silah yan durur. Ateşte `gunView.ts` onu nişangâha çevirir ve arkadan görünüşünü (`aim*.webp`)
   çizer; düğme bırakılınca yan duruşa döner. Bu görünüşler fotoğraf değildir: `python tools/nisan/sunucu.py`
   çalıştırıp `localhost:5199` açılınca `tools/nisan/silahlar.js` içindeki parçalardan yeniden çizilir.
-- **Ses:** anları animasyonla aynı tablodan okur (`reloadCues.ts`).
+- **Ağırlık:** `gunView.ts` bu hareketleri yaylardan (`spring.ts`) geçirir: el gecikir, tepme sarsar, namlu seri
+  atışta yavaş yavaş kalkar. Son mermide sürgü geride kalır (`holdOpen`).
+- **Ses:** `audio/samples.ts` her silahı bir kayda bağlar; dosyalar `assets/sounds/` içindedir. Çalma hızı düşük
+  olan kayıt daha büyük çaplı duyulur. Kayıt inmemişse sentez sesi çalar. Doldurma anları `reloadCues.ts`ten gelir.
+  Kaynak ve lisans: README.
 - **Ele alma:** silah çevrilerek öteki açılarından gösterilir. Yalnızca görüntüdür; ateş, şarjör ve dürbün keser.
 - **Yeni silah:** kareyi `silahlar/`a koy, `silah-kes.py`, `weapons.ts`, `rigs.ts` ve `WeaponIcon.tsx`e ekle.
 
@@ -117,7 +121,8 @@ silah değiştirmek şarjörü doldurmaz ve yarım değişimi iptal eder.
 ## Mobil optimizasyonlar
 - 1v1'de tek, öteki modlarda en fazla üç kişi aranır (ölçüm, Apple M4: 10 ms ve 23 ms).
   1v1'de kadraja üçüncü bir kişi girerse model onu izleyebilir.
-- Her algılamadan sonra, süresinin yarısı kadar ara verilir; yavaş telefonda arayüz donmaz.
+- Algılama ayrı bir iş parçacığında çalışır (`pose.worker.ts`); silah animasyonu onu beklemez. Tarayıcı bunu
+  desteklemezse ana iş parçacığına döner ve her algılamadan sonra süresinin yarısı kadar ara verir.
 - Kare hızı düşerse silahın çözünürlüğü azalır. Ekran oyun boyunca açık tutulur.
 - Model tarayıcı önbelleğinde saklanır. Yayında algılama motoru sıkıştırılmış gider (3,8 MB).
 
@@ -125,6 +130,7 @@ silah değiştirmek şarjörü doldurmaz ve yarım değişimi iptal eder.
 Kare, sunucuya veya başka yere gönderilmez. `client/index.html` içindeki CSP, sayfanın
 yalnızca oyun sunucusuna ve model dosyasının adresine bağlanmasına izin verir. Bu,
 `@mediapipe/tasks-vision` paketinin Google'a yolladığı kullanım metriklerini de engeller.
+Algılama iş parçacığı sayfanın CSP'sini almaz; aynı kısıtı ona `server/src/app.ts` başlıkla verir.
 Model (5,8 MB) Google'ın adresinden yüklenir; ilk açılış internet ister.
 
 ## HTTPS

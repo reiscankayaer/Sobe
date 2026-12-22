@@ -10,6 +10,7 @@ import { Results } from './screens/Results.tsx';
 import { Button } from './ui/Button.tsx';
 import { enterFullscreen, keepFullscreen } from './ui/fullscreen.ts';
 import { stopEye } from './vision/eye.ts';
+import { preloadSounds } from './audio/samples.ts';
 import { preloadGuns } from './weapon/gunImages.ts';
 
 export function App() {
@@ -20,7 +21,11 @@ export function App() {
 
   // Sahip olunan silahların görselleri maçtan önce iner; ele alınca boşluk olmaz.
   const owned = room?.players.find((p) => p.id === playerId)?.owned.join() ?? DEFAULT_WEAPON;
-  useEffect(() => preloadGuns(owned.split(',') as WeaponId[]), [owned]);
+  useEffect(() => {
+    const weapons = owned.split(',') as WeaponId[];
+    preloadGuns(weapons);
+    preloadSounds(weapons);
+  }, [owned]);
 
   // Oyun dışında kamera açık kalmasın.
   useEffect(() => {
