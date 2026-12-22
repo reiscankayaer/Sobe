@@ -98,6 +98,7 @@ silah değiştirmek şarjörü doldurmaz ve yarım değişimi iptal eder.
   atışta yavaş yavaş kalkar. Son mermide sürgü geride kalır (`holdOpen`).
 - **Ses:** `audio/samples.ts` her silahı bir kayda bağlar; dosyalar `assets/sounds/` içindedir. Çalma hızı düşük
   olan kayıt daha büyük çaplı duyulur. Kayıt inmemişse sentez sesi çalar. Doldurma anları `reloadCues.ts`ten gelir.
+  Silahların kendi hattı vardır (`audio.ts`): sıkıştırıcı ilk patlamayı ezdiği için ondan geçmez, tavanda kırpılır.
   Kaynak ve lisans: README.
 - **Ele alma:** silah çevrilerek öteki açılarından gösterilir. Yalnızca görüntüdür; ateş, şarjör ve dürbün keser.
 - **Yeni silah:** kareyi `silahlar/`a koy, `silah-kes.py`, `weapons.ts`, `rigs.ts` ve `WeaponIcon.tsx`e ekle.

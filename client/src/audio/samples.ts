@@ -19,14 +19,14 @@ interface Shot {
 export const SHOTS: Record<WeaponId, Shot> = {
   pistol: { clip: 'pistol', rate: 0.88, gain: 1, kit: 'handgun', kitRate: 0.92 },
   double: { clip: 'shotgun', rate: 0.9, gain: 1, kit: 'break', kitRate: 1 },
-  smg: { clip: 'smg', rate: 1, gain: 0.75, kit: 'handgun', kitRate: 1.06 },
+  smg: { clip: 'smg', rate: 1, gain: 1, kit: 'handgun', kitRate: 1.06 },
   pump: { clip: 'shotgun', rate: 1, gain: 1, kit: 'pump', kitRate: 1 },
-  ak: { clip: 'ak', rate: 1, gain: 0.85, kit: 'ak', kitRate: 1 },
-  rifle: { clip: 'rifle', rate: 1, gain: 0.8, kit: 'm4', kitRate: 1 },
+  ak: { clip: 'ak', rate: 1, gain: 1, kit: 'ak', kitRate: 1 },
+  rifle: { clip: 'rifle', rate: 1, gain: 1, kit: 'm4', kitRate: 1 },
   dp12: { clip: 'shotgun', rate: 1.07, gain: 1, kit: 'pump', kitRate: 1.08 },
-  scar: { clip: 'rifle', rate: 0.86, gain: 0.9, kit: 'm4', kitRate: 0.9 },
+  scar: { clip: 'rifle', rate: 0.86, gain: 1, kit: 'm4', kitRate: 0.9 },
   sniper: { clip: 'sniper', rate: 1, gain: 1, kit: 'bolt', kitRate: 1 },
-  heavy: { clip: 'heavy', rate: 0.78, gain: 1.1, kit: 'bolt', kitRate: 0.82 },
+  heavy: { clip: 'heavy', rate: 0.78, gain: 1, kit: 'bolt', kitRate: 0.82 },
 };
 
 // CSP, dosyaya gömülü (data:) sesi indirtmez; küçükler de ayrı dosya kalır.
@@ -107,7 +107,7 @@ export function shotSample(ctx: AudioContext, out: AudioNode, weapon: WeaponId):
   const voice = start(ctx, out, clip, ctx.currentTime, rate, gain);
   if (!voice) return false;
   // Seri atışta önceki merminin yankısı yenisinin altında kalır; ses çamurlaşmaz.
-  tail?.gain.setTargetAtTime(0.3 * gain, ctx.currentTime, 0.025);
+  tail?.gain.setTargetAtTime(0.15 * gain, ctx.currentTime, 0.008);
   tail = voice;
   return true;
 }
@@ -158,6 +158,6 @@ const partsOf = (rig: Rig): Set<Part> =>
 export function partSamples(ctx: AudioContext, out: AudioNode, weapon: WeaponId, parts: [Part, number][]): boolean {
   if (!parts.every(([part]) => ready.has(kitClip(weapon, part)))) return false;
   for (const [part, at] of parts)
-    start(ctx, out, kitClip(weapon, part), ctx.currentTime + at, SHOTS[weapon].kitRate, 0.6);
+    start(ctx, out, kitClip(weapon, part), ctx.currentTime + at, SHOTS[weapon].kitRate, 0.45);
   return true;
 }
