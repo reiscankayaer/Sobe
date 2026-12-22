@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildHitbox, findAim, zoneAt, type Landmark } from '../src/vision/hitbox.ts';
+import { buildHitbox, findAim, onChest, zoneAt, type Landmark } from '../src/vision/hitbox.ts';
 
 const W = 1280;
 const H = 720;
@@ -75,6 +75,18 @@ describe('hitbox', () => {
 
   it('arkası dönük kişide (sağ-sol yer değiştirir) gövde korunur', () => {
     expect(zone(person(640, 1, -1), 680, 300)).toBe('body');
+  });
+
+  it('kadrajda olup görünmeyen kalça gövdeyi örtülü sayar; kadraj dışındaki saymaz', () => {
+    const p = person(640);
+    expect(buildHitbox(p, W, H)!.covered).toBe(false);
+    for (const i of [23, 24]) p[i] = { ...p[i]!, visibility: 0.4 };
+    const box = buildHitbox(p, W, H)!;
+    expect(box.covered).toBe(true);
+    expect(onChest(box.body!, { x: 640, y: 280 })).toBe(true);
+    expect(onChest(box.body!, { x: 640, y: 380 })).toBe(false);
+    // Dürbünün baktığı dar alanın dışında kalan kalça örtülü değildir.
+    expect(buildHitbox(p, W, H, 8)!.covered).toBe(false);
   });
 
   it('görünmeyen yüz ve omuzlardan bölge üretmez', () => {

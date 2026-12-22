@@ -328,7 +328,8 @@ export class Room {
     this.requireHost(playerId);
     if (this.phase !== 'ended') throw new GameError('WRONG_PHASE');
     for (const p of this.players.values()) {
-      p.bonus = p.earned;
+      // Maç içinde harcanan kazanç sonraki maça ikinci kez verilmez.
+      p.bonus = Math.min(p.earned, p.money);
       p.earned = 0;
     }
     this.backToLobby();
@@ -464,11 +465,12 @@ export class Room {
     this.changed();
   }
 
-  /** Mağaza yalnızca hazırlık süresinde açıktır. */
+  /** Mağaza hazırlıkta herkese, maçta yalnızca yeniden doğmayı bekleyene açıktır. */
   private shopper(playerId: string): Player {
     const player = this.players.get(playerId);
     if (!player) throw new GameError('NOT_IN_ROOM');
-    if (this.phase !== 'prep') throw new GameError('WRONG_PHASE');
+    const waiting = this.phase === 'playing' && player.respawnAt !== null;
+    if (this.phase !== 'prep' && !waiting) throw new GameError('WRONG_PHASE');
     return player;
   }
 

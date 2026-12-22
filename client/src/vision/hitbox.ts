@@ -22,6 +22,8 @@ export interface Hitbox {
   head: { center: Point; rx: number; ry: number; angle: number } | null;
   /** Gövde dörtgeni: sol omuz, sağ omuz, sağ kalça, sol kalça tarafı. */
   body: Point[] | null;
+  /** Kalça kadrajda olduğu hâlde görünmüyor: gövdenin altı bir duvarın arkasında olabilir. */
+  covered: boolean;
   /** Görünen kol ve bacak parçaları: a ile b arasında r kalınlığında çubuklar. */
   limbs: Limb[];
   /** Görüntüdeki büyüklük (px). Üst üste binen kişilerde yakındakini seçmek için. */
@@ -34,6 +36,10 @@ export interface Aim {
 }
 
 const MIN_VISIBILITY = 0.5;
+/** Açıkta duran kalça 0,95'in üstünde çıkar; bunun altı örtülü sayılır. */
+const HIP_VISIBILITY = 0.7;
+/** Örtülü gövdenin, renkle doğrulanamadığında vurulabilen üst kısmı (omuzdan kalçaya oran). */
+const CHEST = 0.3;
 const SHOULDERS = [11, 12] as const;
 const HIPS = [23, 24] as const;
 /** Eklem çiftleri ve gövde boyuna göre yarı kalınlıkları. */
@@ -73,8 +79,11 @@ const LIMBS = [
 const mid = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const visible = (l: Landmark) => (l.visibility ?? 1) >= MIN_VISIBILITY;
 
-/** Bir kişinin 33 eklem noktasından piksel cinsinden isabet bölgelerini çıkarır. */
-export function buildHitbox(landmarks: Landmark[], width: number, height: number): Hitbox | null {
+/**
+ * Bir kişinin 33 eklem noktasından piksel cinsinden isabet bölgelerini çıkarır.
+ * `zoom`: modelin baktığı alan karenin ortasındaki 1/zoom kadarıdır.
+ */
+export function buildHitbox(landmarks: Landmark[], width: number, height: number, zoom = 1): Hitbox | null {
   if (landmarks.length < 25) return null;
   // Oranlar bozulmasın diye geometri 0–1 yerine piksel uzayında kurulur.
   const px = landmarks.map((l) => ({ x: l.x * width, y: l.y * height }));
@@ -104,6 +113,9 @@ export function buildHitbox(landmarks: Landmark[], width: number, height: number
     body = [at(shoulder, ws), at(shoulder, -ws), at(hip, -wh), at(hip, wh)];
   }
 
+  const inView = ({ x, y }: Point) => Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5)) < 0.5 / zoom;
+  const covered = HIPS.some((i) => inView(landmarks[i]!) && (landmarks[i]!.visibility ?? 1) < HIP_VISIBILITY);
+
   // İki ucu da görünmeyen parça duvar veya kadraj dışındadır; modelin tahmini vurulamaz.
   const limbs = LIMBS.flatMap(({ joints, r }) =>
     joints
@@ -111,7 +123,7 @@ export function buildHitbox(landmarks: Landmark[], width: number, height: number
       .map(([a, b]): Limb => ({ a: px[a]!, b: px[b]!, r: r * torso, sleeve: joints === UPPER_ARMS })),
   );
 
-  return { head: buildHead(landmarks, px, torso), body, limbs, size: torso };
+  return { head: buildHead(landmarks, px, torso), body, covered, limbs, size: torso };
 }
 
 function buildHead(landmarks: Landmark[], px: Point[], torso: number): Hitbox['head'] {
@@ -148,6 +160,13 @@ export function zoneAt(box: Hitbox, p: Point): Zone | null {
   // Gövdenin önündeki kol gövde sayılır.
   if (box.body && insideConvex(box.body, p)) return 'body';
   return box.limbs.some((limb) => distanceTo(limb, p) <= limb.r) ? 'limb' : null;
+}
+
+/** Nokta gövdenin omuzlara yakın üst kısmında mı? */
+export function onChest([a, b, c, d]: Point[], p: Point): boolean {
+  const [top, hip] = [mid(a!, b!), mid(c!, d!)];
+  const [ux, uy] = [hip.x - top.x, hip.y - top.y];
+  return (p.x - top.x) * ux + (p.y - top.y) * uy <= CHEST * (ux * ux + uy * uy);
 }
 
 function distanceTo({ a, b }: Limb, p: Point): number {

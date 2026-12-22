@@ -23,7 +23,7 @@ it('başlangıç parasını yalnızca oda sahibi değiştirir; hazır durumu sı
   expect(can).toMatchObject({ money: 800, ready: false });
 });
 
-it('mağaza yalnızca hazırlıkta açıktır', () => {
+it('mağaza hayattaki oyuncuya maçta kapalıdır', () => {
   const { room, ada, prep } = duel();
   expect(() => room.buy(ada.id, 'rifle')).toThrow('WRONG_PHASE');
   prep();
@@ -32,6 +32,28 @@ it('mağaza yalnızca hazırlıkta açıktır', () => {
   expect(room.phase).toBe('playing');
   expect(() => room.buy(ada.id, 'medkit')).toThrow('WRONG_PHASE');
   expect(() => room.sell(ada.id, 'rifle')).toThrow('WRONG_PHASE');
+});
+
+it('elenen oyuncu beklerken alışveriş yapar; doğunca mağaza kapanır, harcanan kazanç taşınmaz', () => {
+  const { room, ada, can, prep } = duel();
+  prep();
+  vi.advanceTimersByTime(GAME.prepMs);
+  for (let i = 0; i < 3; i++) {
+    vi.advanceTimersByTime(WEAPONS.pistol.fireCooldownMs);
+    room.fire(ada.id, { targetId: can.id, zone: 'head' });
+  }
+  expect(() => room.buy(ada.id, 'rifle')).toThrow('WRONG_PHASE');
+  room.buy(can.id, 'sniper');
+  room.setWeapon(can.id, 'sniper');
+  const left = START + ECONOMY.death - WEAPONS.sniper.price;
+  expect(can).toMatchObject({ money: left, weapon: 'sniper' });
+  vi.advanceTimersByTime(GAME.respawnMs);
+  expect(can).toMatchObject({ hp: GAME.maxHp, weapon: 'sniper', owned: ['sniper', 'pistol'] });
+  expect(() => room.buy(can.id, 'medkit')).toThrow('WRONG_PHASE');
+  vi.advanceTimersByTime(GAME.matchMs);
+  room.reset(ada.id);
+  prep();
+  expect(can.money).toBe(START + Math.min(left, ECONOMY.death));
 });
 
 it('yeni ana silah eskisini geri verir; parası yetmeyen alamaz', () => {

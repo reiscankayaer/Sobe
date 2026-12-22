@@ -96,7 +96,7 @@ export interface ClientToServerEvents {
   /** Her atışta gönderilir; ıskada `hit` null olur, mermi yine düşer. */
   'game:fire': (p: { hit: HitClaim | null }, ack: Ack) => void;
   'game:reload': (p: Record<string, never>, ack: Ack) => void;
-  /** Yalnızca hazırlık süresinde. Yeni ana silah, eskisini tam fiyatına geri verir. */
+  /** Hazırlıkta veya maçta yeniden doğmayı beklerken. Yeni ana silah, eskisini tam fiyatına geri verir. */
   'game:buy': (p: { item: ShopItem }, ack: Ack) => void;
   'game:sell': (p: { item: ShopItem }, ack: Ack) => void;
   'game:heal': (p: Record<string, never>, ack: Ack) => void;

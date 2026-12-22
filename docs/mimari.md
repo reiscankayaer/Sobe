@@ -29,7 +29,7 @@ can kurallarını denetler. Değiştirilmiş bir istemci yine de hile yapabilir.
 `lobby -> prep (30 sn) -> playing (5 dk) -> ended -> lobby`
 
 - **lobby:** oyuncular birbirini görür, takım seçer, kameraya tanıtılır. Herkes hazır olunca hazırlık başlar.
-- **prep:** kamera açık, ateş kapalıdır. Market yalnızca burada açıktır. Herkes "Yerleştim" derse kalan süre 3 saniyeye iner.
+- **prep:** kamera açık, ateş kapalıdır. Market burada ve maçta yeniden doğmayı beklerken açıktır. Herkes "Yerleştim" derse kalan süre 3 saniyeye iner.
 - Kopan oyuncunun yeri 30 sn tutulur, gizli token ile geri döner.
 - Maçta rakip kalmazsa maç biter. Hazırlıkta rakip kalmazsa lobiye dönülür. Oda sahibi çıkarsa yetki devredilir.
 
@@ -49,7 +49,7 @@ döngüsünde ref üzerinden çalışır. React yalnızca HUD değerleri değiş
 - Oda sahibi başlangıç parasını lobide seçer (800, 2.400, 6.000). Değişince cüzdanlar ve hazır durumu sıfırlanır.
 - Oyuncu bir ana silah ve tabanca taşır. Yeni ana silah alınınca eskisinin parası tam geri verilir.
 - Sağlık kiti maç başına bir tanedir; can 75'in altındayken canı 75 yapar (`game:heal`).
-- Eleme 300, ölüm 150 kazandırır. Market maçta kapalı olduğu için bu para sonraki maça eklenir.
+- Eleme 300, ölüm 150 kazandırır. Para maçta yeniden doğmayı beklerken harcanabilir; harcanmayan kazanç sonraki maça eklenir.
 
 ## Süre uzatma
 - Maçın son 60 saniyesinde `game:extend` ile oy verilir veya oy geri alınır.

@@ -1,9 +1,9 @@
 import type { Hsv } from '@lasertag/shared';
 import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { clothInSight } from './clothing.ts';
+import { clothInSight, clothUnderAim } from './clothing.ts';
 import { drawDebug } from './drawDebug.ts';
-import { buildHitbox, findAim, type Hitbox, type Landmark, type Zone } from './hitbox.ts';
+import { buildHitbox, findAim, onChest, type Hitbox, type Landmark, type Zone } from './hitbox.ts';
 
 /** Tek karelik kayıplarda kilit titremesin diye kısa süre korunur. */
 const LOCK_HOLD_MS = 120;
@@ -33,7 +33,7 @@ export interface Lock {
   zone: Zone;
   /** Kişi yalnızca kıyafetinden tanındıysa null. */
   box: Hitbox | null;
-  /** Kutusu olmayan hedefin tanıtılmış kıyafet rengi. */
+  /** Nişan noktasında görülen tanıtılmış kıyafet rengi (yalnızca kol veya yarı örtülü gövde). */
   cloth?: Hsv;
 }
 
@@ -118,16 +118,28 @@ export function useAimLoop(
           .detectForVideo(crop, now)
           .landmarks.map((person) => person.map((l) => ({ ...l, x: back(l.x), y: back(l.y) })));
       } else landmarks = pose.detectForVideo(v, now).landmarks;
-      const boxes = landmarks.map((l) => buildHitbox(l, w, h));
+      const boxes = landmarks.map((l) => buildHitbox(l, w, h, z));
       // Video object-cover ile ortalandığından ekran merkezi her zaman kare merkezidir.
-      const aim = findAim(boxes, { x: w / 2, y: h / 2 });
-      const box = aim && boxes[aim.person];
+      const center = { x: w / 2, y: h / 2 };
+      const aim = findAim(boxes, center);
+      let box = aim && boxes[aim.person];
+      // Model, duvarın arkasındaki gövdeyi de tahmin eder. Yarı örtülü kişide nişan noktasında gerçekten
+      // kıyafet görünmelidir; renk tanıtılmadıysa yalnızca göğüs vurulabilir.
+      let bodyCloth: Hsv | null = null;
+      if (aim?.zone === 'body' && box?.covered) {
+        if (knownRef.current.length) bodyCloth = clothUnderAim(v, knownRef.current, box.size);
+        if (knownRef.current.length ? !bodyCloth : !onChest(box.body!, center)) box = null;
+      }
       if (landmarks.length) personAt = now;
       const cloth = !box && now - personAt < CLOTH_MS ? clothInSight(v, knownRef.current, zoomRef.current) : null;
-      if (box || cloth) {
-        lockRef.current = box ? { zone: aim.zone, box } : { zone: 'limb', box: null, cloth: cloth! };
+      if ((aim && box) || cloth) {
+        lockRef.current =
+          aim && box
+            ? { zone: aim.zone, box, cloth: bodyCloth ?? undefined }
+            : { zone: 'limb', box: null, cloth: cloth! };
         lockedAt = now;
-      } else if (now - lockedAt > LOCK_HOLD_MS) lockRef.current = null;
+        // Kişi görünüyor ama nişan üstünde değilse kilit beklemeden kalkar; yoksa duvara kayan atış da sayılır.
+      } else if (landmarks.length || now - lockedAt > LOCK_HOLD_MS) lockRef.current = null;
       idleFrames = aim ? 0 : idleFrames + 1;
       if (!landmarks.length || idleFrames >= LOOK_FRAMES) {
         far = !far;

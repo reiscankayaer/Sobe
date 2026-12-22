@@ -60,7 +60,7 @@ export function Market({ money, owned, medkits, online, notice, onBuy, onSell, o
             id: 'medkit',
             label: MEDKIT.label,
             price: MEDKIT.price,
-            text: `Canın azalınca ${MEDKIT.healTo} yapar. Maç başına bir tane.`,
+            text: `Canın azalınca ${MEDKIT.healTo} yapar. Yanında bir tane taşırsın.`,
             has: medkits > 0,
             budget: money ?? Infinity,
           },

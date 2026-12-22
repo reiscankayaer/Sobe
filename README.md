@@ -10,7 +10,7 @@ Uygulama indirmek gerekmez; tarayıcıda açılır.
 - **Gerçek nişan:** Kamera, rakibin vücudunu telefonda algılar. Kafa, gövde, kol ve bacak farklı hasar alır.
 - **Üç mod:** 1v1, takım (4v4'e kadar) ve herkes tek (3–8 kişi).
 - **On silah:** Tabanca, otomatik, pompalı ve keskin nişancı; her birinin kendi hasarı, şarjörü ve animasyonu var.
-- **Market:** Maç başında 30 saniyede silah ve sağlık kiti alınır. Eledikçe para kazanılır.
+- **Market:** Maç başında 30 saniyede silah ve sağlık kiti alınır. Eledikçe para kazanılır, elenince beklerken yeniden alışveriş yapılır.
 - **Kişisel ayarlar:** Nişangâhın biçimi ve rengi, bütün düğmelerin yeri ve boyu değişir.
 - **Gizlilik:** Kamera görüntüsü telefondan çıkmaz. Sunucuya yalnızca "şu oyuncuyu gövdeden vurdum" gibi kısa bilgiler gider.
 

@@ -15,7 +15,7 @@ export const ERROR_TEXT: Record<ClientError, string> = {
   TOO_MANY_PLAYERS: '1v1 için odada en fazla iki kişi olmalı.',
   TEAM_FULL: `Bu takım dolu. Bir takımda en fazla ${TEAM_SIZE} kişi olur.`,
   NO_AMMO: 'Mermi bitti. Şarjör değiştir.',
-  NOT_OWNED: 'Bu sende yok. Maç başında marketten alınır.',
+  NOT_OWNED: 'Bu sende yok. Marketten alınır.',
   NOT_ENOUGH_MONEY: 'Paran buna yetmiyor.',
   SERVER_FULL: 'Boş oda kodu kalmadı. Birazdan tekrar dene.',
   INTERNAL: 'Sunucuda hata oluştu. Tekrar dene.',

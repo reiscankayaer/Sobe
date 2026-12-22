@@ -53,7 +53,8 @@ function sleeveColor(video: HTMLVideoElement, { a, b, r }: Limb): Hsv | null {
  * duvarın arkasında olabilir; o zaman kol daha doğru renk verir.
  */
 export function targetColors(video: HTMLVideoElement, { zone, box, cloth }: Lock): Hsv[] {
-  if (!box) return cloth ? [cloth] : [];
+  if (cloth) return [cloth];
+  if (!box) return [];
   const body = [box.body && clothingColor(video, box.body)];
   const sleeves = box.limbs.filter((l) => l.sleeve).map((l) => sleeveColor(video, l));
   return (zone === 'limb' ? [...sleeves, ...body] : [...body, ...sleeves]).filter((c) => c !== null);
@@ -99,6 +100,22 @@ export function clothAtCenter(pixels: ArrayLike<number>, known: readonly Hsv[]):
       return inCenter / center >= CLOTH_CENTER && all / seen.length <= CLOTH_AROUND;
     }) ?? null
   );
+}
+
+/**
+ * Nişan noktasındaki küçük parça tanıtılmış bir kıyafetin rengindeyse o renk. Gövdesi yarı örtülü
+ * kişide duvarı gövdeden ayırır. `size`: hedefin gövde boyu (px).
+ */
+export function clothUnderAim(video: HTMLVideoElement, known: readonly Hsv[], size: number): Hsv | null {
+  const side = Math.max(4, size * 0.12);
+  const [x, y] = [(video.videoWidth - side) / 2, (video.videoHeight - side) / 2];
+  const seen = dominantColor(readRegion(video, x, y, side, side))?.color;
+  if (!seen) return null;
+  const best = known.reduce<Hsv | null>(
+    (a, b) => (a && colorDistance(seen, a) <= colorDistance(seen, b) ? a : b),
+    null,
+  );
+  return best && colorDistance(seen, best) < CLOTH_DISTANCE ? best : null;
 }
 
 /** Kare merkezinde, tanıtılmış oyunculardan birinin kıyafeti görünüyor mu? */

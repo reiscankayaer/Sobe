@@ -46,6 +46,7 @@ export function Match({ room, playerId, online }: Props) {
   const { message, announce } = useAnnouncement();
   const [killedBy, setKilledBy] = useState('');
   const [shopping, setShopping] = useState(false);
+  const respawning = room.phase === 'playing' && respawnAt !== null;
   const closeMarket = useCallback(() => setShopping(false), []);
 
   // Maç ortasında yeniden bağlanan oyuncuya başlangıç duyurusu yapılmaz.
@@ -77,6 +78,11 @@ export function Match({ room, playerId, online }: Props) {
       }),
     [addKill, announce, playerId],
   );
+
+  // Beklerken alışveriş yapılır; oyuncu doğunca market kendiliğinden kapanır.
+  useEffect(() => {
+    if (!preparing) setShopping(respawning);
+  }, [preparing, respawning]);
 
   const { refill } = weapon;
   useEffect(() => {
@@ -197,20 +203,27 @@ export function Match({ room, playerId, online }: Props) {
             <>
               <p className="text-2xl font-semibold">{killedBy ? `${killedBy} seni eledi` : 'Elendin'}</p>
               <p className="font-display text-[10rem] leading-none font-extrabold tabular-nums">{respawnIn}</p>
-              <p className="text-lg font-semibold">saniye sonra oyundasın</p>
+              <p className="mb-3 text-lg font-semibold">saniye sonra oyundasın</p>
+              {me && <MarketButton money={me.money} onOpen={() => setShopping(true)} />}
             </>
           )
         }
       >
         <Announcement message={message} />
       </CameraStage>
-      {shopping && preparing && me && (
+      {shopping && (preparing || respawning) && me && (
         <Market
           money={me.money}
           owned={me.owned}
           medkits={me.medkits}
           online={online}
-          notice={<span className="tabular-nums">{remaining} saniye kaldı</span>}
+          notice={
+            <span className="tabular-nums">
+              {preparing
+                ? `${remaining} saniye kaldı`
+                : `${killedBy ? `${killedBy} seni eledi, ` : ''}${respawnIn} saniye`}
+            </span>
+          }
           onBuy={buy}
           onSell={sell}
           onClose={closeMarket}
